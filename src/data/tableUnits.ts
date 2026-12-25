@@ -1,4 +1,10 @@
 import type { TableUnit } from '../types';
+import {
+  Q2_FULL_SETS_EXTRA,
+  Q2_MINI_QUESTIONS_EXTRA,
+  Q3_FULL_SETS_EXTRA,
+  Q3_MINI_QUESTIONS_EXTRA,
+} from './tableUnitsExtra';
 
 const V = '1.0.0';
 const YEAR = 2027;
@@ -6,7 +12,7 @@ const YEAR = 2027;
 /**
  * Full-scale 第2問 Sets (25pt each) for Mock Exams and Full Table Study
  */
-export const Q2_FULL_SETS: TableUnit[] = [
+const Q2_FULL_SETS_BASE: TableUnit[] = [
   {
     id: 'q2-set-1',
     targetYear: YEAR,
@@ -673,7 +679,7 @@ export const Q2_FULL_SETS: TableUnit[] = [
 /**
  * Full-scale 第3問 Sets (30pt each) for Mock Exams and Full Table Study
  */
-export const Q3_FULL_SETS: TableUnit[] = [
+const Q3_FULL_SETS_BASE: TableUnit[] = [
   {
     id: 'q3-set-1',
     targetYear: YEAR,
@@ -874,7 +880,7 @@ export const Q3_FULL_SETS: TableUnit[] = [
 /**
  * Standalone Mini Questions for "今日の10問" (Q2: 2題, Q3: 3題) — Zero spoilers!
  */
-export const Q2_MINI_QUESTIONS: TableUnit[] = [
+const Q2_MINI_QUESTIONS_BASE: TableUnit[] = [
   {
     id: 'q2-mini-1',
     targetYear: YEAR,
@@ -1044,7 +1050,7 @@ export const Q2_MINI_QUESTIONS: TableUnit[] = [
   },
 ];
 
-export const Q3_MINI_QUESTIONS: TableUnit[] = [
+const Q3_MINI_QUESTIONS_BASE: TableUnit[] = [
   {
     id: 'q3-mini-1',
     targetYear: YEAR,
@@ -1253,6 +1259,26 @@ export const Q3_MINI_QUESTIONS: TableUnit[] = [
     explanationSteps: ['引当金 = 550,000 × 2% = 11,000円。', '純額 = 550,000 − 11,000 = 539,000円。'],
     totalPoints: 1,
   },
+];
+
+export const Q2_FULL_SETS: TableUnit[] = [
+  ...Q2_FULL_SETS_BASE,
+  ...Q2_FULL_SETS_EXTRA,
+];
+
+export const Q3_FULL_SETS: TableUnit[] = [
+  ...Q3_FULL_SETS_BASE,
+  ...Q3_FULL_SETS_EXTRA,
+];
+
+export const Q2_MINI_QUESTIONS: TableUnit[] = [
+  ...Q2_MINI_QUESTIONS_BASE,
+  ...Q2_MINI_QUESTIONS_EXTRA,
+];
+
+export const Q3_MINI_QUESTIONS: TableUnit[] = [
+  ...Q3_MINI_QUESTIONS_BASE,
+  ...Q3_MINI_QUESTIONS_EXTRA,
 ];
 
 export const ALL_TABLE_UNITS: TableUnit[] = [

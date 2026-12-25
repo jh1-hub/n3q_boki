@@ -7,6 +7,7 @@ import { JOURNAL_QUESTIONS_PACK6 } from './journalQuestionsPack6';
 import { JOURNAL_QUESTIONS_PACK7 } from './journalQuestionsPack7';
 import { JOURNAL_QUESTIONS_PACK8 } from './journalQuestionsPack8';
 import { JOURNAL_QUESTIONS_PACK9 } from './journalQuestionsPack9';
+import { JOURNAL_QUESTIONS_PACK10 } from './journalQuestionsPack10';
 import { isDynamicQuestionId, resolveDynamicQuestion } from './dynamicJournalTemplates';
 
 const V = '1.0.0';
@@ -1011,6 +1012,7 @@ export const JOURNAL_QUESTIONS: JournalQuestion[] = [
   ...JOURNAL_QUESTIONS_PACK7,
   ...JOURNAL_QUESTIONS_PACK8,
   ...JOURNAL_QUESTIONS_PACK9,
+  ...JOURNAL_QUESTIONS_PACK10,
 ].map((q) => ({
   ...q,
   topic: normalizeQ1Topic(q.topic),

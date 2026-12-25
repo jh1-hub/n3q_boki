@@ -220,6 +220,55 @@ export const CalculatorOverlay: React.FC<Props> = ({
     });
   };
 
+  const handlePercent = () => {
+    setState((prev) => {
+      if (prev.display === 'Error') return prev;
+      const current = Number(prev.display);
+      if (!Number.isFinite(current)) return prev;
+
+      if (prev.accumulator !== null && prev.pendingOp) {
+        const a = prev.accumulator;
+        let res: number | null = null;
+        if (prev.pendingOp === '+') {
+          res = roundCalc(a + (a * current) / 100);
+        } else if (prev.pendingOp === '-') {
+          res = roundCalc(a - (a * current) / 100);
+        } else if (prev.pendingOp === '×') {
+          res = roundCalc(a * (current / 100));
+        } else if (prev.pendingOp === '÷') {
+          if (current === 0) res = null;
+          else res = roundCalc(a / (current / 100));
+        }
+        if (res === null) {
+          return {
+            ...prev,
+            display: 'Error',
+            accumulator: null,
+            pendingOp: null,
+            resetOnNextDigit: true,
+            expression: '0で割ることはできません',
+          };
+        }
+        return {
+          ...prev,
+          display: String(res),
+          accumulator: null,
+          pendingOp: null,
+          resetOnNextDigit: true,
+          expression: `${formatDisplay(String(a))} ${prev.pendingOp} ${formatDisplay(String(current))}% =`,
+        };
+      }
+
+      const res = roundCalc(current / 100);
+      return {
+        ...prev,
+        display: String(res),
+        resetOnNextDigit: true,
+        expression: `${formatDisplay(String(current))}% =`,
+      };
+    });
+  };
+
   const handleMemory = (kind: 'M+' | 'M-' | 'MR' | 'MC') => {
     setState((prev) => {
       const current = prev.display === 'Error' ? 0 : Number(prev.display);
@@ -413,8 +462,8 @@ export const CalculatorOverlay: React.FC<Props> = ({
         </div>
 
         <div className={isMini ? 'p-1.5 space-y-1' : 'p-2.5 space-y-1.5'}>
-          {/* Memory row */}
-          <div className={`grid grid-cols-5 ${isMini ? 'gap-0.5' : 'gap-1'}`}>
+          {/* Memory & utility row */}
+          <div className={`grid grid-cols-6 ${isMini ? 'gap-0.5' : 'gap-1'}`}>
             <button type="button" onClick={() => handleMemory('MC')} className={btnMem}>
               MC
             </button>
@@ -426,6 +475,15 @@ export const CalculatorOverlay: React.FC<Props> = ({
             </button>
             <button type="button" onClick={() => handleMemory('M+')} className={btnMem}>
               M+
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleSign}
+              className={btnMem}
+              aria-label="符号を反転"
+              title="符号反転"
+            >
+              ±
             </button>
             <button
               type="button"
@@ -459,10 +517,12 @@ export const CalculatorOverlay: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              onClick={handleToggleSign}
-              className={`${btnBase} bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200`}
+              onClick={handlePercent}
+              className={`${btnOp} font-semibold`}
+              aria-label="パーセント計算"
+              title="パーセント（例: 100000×2%、110000÷110%）"
             >
-              ±
+              %
             </button>
             <button type="button" onClick={() => handleOp('÷')} className={btnOp}>
               ÷

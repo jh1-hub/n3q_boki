@@ -34,6 +34,7 @@ import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { getDifficultyLabel, getSectionLabel } from '../utils/studyEngine';
 import { CardGachaOverlay } from './CardGachaOverlay';
 import { JournalEditor } from './JournalEditor';
+import { JournalMemoPad } from './JournalMemoPad';
 import { TableUnitView } from './TableUnitView';
 
 export interface StudySession {
@@ -633,20 +634,23 @@ export const StudyRunnerView: React.FC<Props> = ({
 
         {/* Editor */}
         {currentJournal && jAns && (
-          <JournalEditor
-            question={currentJournal}
-            answer={jAns}
-            onChange={(next) => {
-              const nextAnswers = { ...journalAnswers, [key]: next };
-              setJournalAnswers(nextAnswers);
-              persistDailyProgress(index, nextAnswers, gradedMap, results);
-            }}
-            mode="study"
-            graded={isGraded}
-            fontSize={questionFontSize}
-            onFocusAmount={onFocusAmount}
-            onOpenCalc={onOpenCalc}
-          />
+          <>
+            <JournalEditor
+              question={currentJournal}
+              answer={jAns}
+              onChange={(next) => {
+                const nextAnswers = { ...journalAnswers, [key]: next };
+                setJournalAnswers(nextAnswers);
+                persistDailyProgress(index, nextAnswers, gradedMap, results);
+              }}
+              mode="study"
+              graded={isGraded}
+              fontSize={questionFontSize}
+              onFocusAmount={onFocusAmount}
+              onOpenCalc={onOpenCalc}
+            />
+            {!isGraded && <JournalMemoPad key={`memo-${key}`} />}
+          </>
         )}
 
         {currentTable && tAns && (

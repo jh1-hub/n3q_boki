@@ -33,6 +33,7 @@ import {
 } from '../utils/scoring';
 import { generateRandomMockExam } from '../utils/studyEngine';
 import { JournalEditor } from './JournalEditor';
+import { JournalMemoPad } from './JournalMemoPad';
 import { TableUnitView } from './TableUnitView';
 
 const EXAM_DURATION_SEC = 60 * 60;
@@ -428,6 +429,8 @@ export const MockExamActiveView: React.FC<{
                 onOpenCalc={onOpenCalc}
                 showCalcButton={!hideCalc}
               />
+
+              <JournalMemoPad key={`exam-memo-${activeQ1.id}`} examMode />
 
               <div className="flex items-center justify-between pt-3 border-t border-slate-200">
                 <button
