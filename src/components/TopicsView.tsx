@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
+import { ChevronRight, Shuffle } from 'lucide-react';
+import {
+  buildRandomDynamicQueue,
+  DYNAMIC_JOURNAL_TEMPLATES,
+  isDynamicQuestionId,
+} from '../data/dynamicJournalTemplates';
+import { JOURNAL_QUESTIONS, normalizeQ1Topic, Q1_TOPIC_ORDER } from '../data/journalQuestions';
 import { Q2_FULL_SETS, Q2_MINI_QUESTIONS, Q3_FULL_SETS, Q3_MINI_QUESTIONS } from '../data/tableUnits';
 import type { AttemptRecord, Difficulty, SectionType } from '../types';
 import { getDifficultyLabel } from '../utils/studyEngine';
@@ -17,7 +22,27 @@ interface Props {
 export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
   const [activeTab, setActiveTab] = useState<SectionType>('q1');
 
-  const q1Topics = Array.from(new Set(JOURNAL_QUESTIONS.map((q) => q.topic)));
+  const rawTopics = Array.from(new Set(JOURNAL_QUESTIONS.map((q) => q.topic)));
+  const q1Topics = rawTopics.sort((a, b) => {
+    const ia = Q1_TOPIC_ORDER.indexOf(a as (typeof Q1_TOPIC_ORDER)[number]);
+    const ib = Q1_TOPIC_ORDER.indexOf(b as (typeof Q1_TOPIC_ORDER)[number]);
+    if (ia === -1 && ib === -1) return a.localeCompare(b, 'ja');
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  const statsForTopic = (topic: string, ids: string[]) => {
+    const idSet = new Set(ids);
+    const matching = attempts.filter(
+      (a) =>
+        idSet.has(a.questionId) ||
+        (isDynamicQuestionId(a.questionId) && normalizeQ1Topic(a.topic) === topic)
+    );
+    if (matching.length === 0) return null;
+    const correct = matching.filter((a) => a.isCorrect).length;
+    return Math.round((correct / matching.length) * 100);
+  };
 
   const statsForIds = (ids: string[]) => {
     const idSet = new Set(ids);
@@ -87,6 +112,32 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
 
       {activeTab === 'q1' && (
         <div className="space-y-5">
+          {/* Infinite dynamic calculation drill */}
+          <button
+            type="button"
+            onClick={() =>
+              onStartQueue(
+                '数値ランダム計算特訓（10問）',
+                'topic',
+                buildRandomDynamicQueue(10)
+              )
+            }
+            className="w-full text-left rounded-2xl border-2 border-teal-300 bg-teal-50/80 px-4 py-3.5 hover:bg-teal-100/70 hover:border-[#0F766E] transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0F766E] text-white shrink-0">
+                <Shuffle className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-teal-950">ランダム数値チャレンジ</p>
+                <p className="text-xs text-teal-900/80 mt-0.5">
+                  全{DYNAMIC_JOURNAL_TEMPLATES.length}種の計算問題 · 金額・月数・利率が毎回変動
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#0F766E] shrink-0" />
+          </button>
+
           <div className="space-y-2.5">
             <h2 className="text-sm font-semibold text-slate-800">難易度別に解く</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -95,11 +146,17 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
           </div>
 
           <div className="space-y-2.5">
-            <h2 className="text-sm font-semibold text-slate-800">論点別に解く</h2>
+            <h2 className="text-sm font-semibold text-slate-800">
+              論点別に解く（全{q1Topics.length}分野）
+            </h2>
             <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
               {q1Topics.map((topic) => {
                 const qs = JOURNAL_QUESTIONS.filter((q) => q.topic === topic);
-                const rate = statsForIds(qs.map((q) => q.id));
+                const dynCount = DYNAMIC_JOURNAL_TEMPLATES.filter((t) => t.topic === topic).length;
+                const rate = statsForTopic(
+                  topic,
+                  qs.map((q) => q.id)
+                );
                 return (
                   <button
                     key={topic}
@@ -116,7 +173,8 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
                     <div>
                       <p className="text-sm font-medium text-slate-900">{topic}</p>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        {qs.length}問 · {rate !== null ? `正答率 ${rate}%` : '未解答'}
+                        {qs.length}問{dynCount > 0 ? `＋数値変動${dynCount}種` : ''} ·{' '}
+                        {rate !== null ? `正答率 ${rate}%` : '未解答'}
                       </p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />

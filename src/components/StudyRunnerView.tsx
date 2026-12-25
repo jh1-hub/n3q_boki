@@ -7,7 +7,7 @@ import {
   ChevronUp,
   XCircle,
 } from 'lucide-react';
-import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
+import { resolveJournalQuestion } from '../data/journalQuestions';
 import { ALL_TABLE_UNITS } from '../data/tableUnits';
 import type {
   AttemptRecord,
@@ -98,7 +98,7 @@ export const StudyRunnerView: React.FC<Props> = ({
   const item = session.queue[index];
 
   const currentJournal: JournalQuestion | undefined = useMemo(
-    () => (item?.section === 'q1' ? JOURNAL_QUESTIONS.find((q) => q.id === item.id) : undefined),
+    () => (item?.section === 'q1' ? resolveJournalQuestion(item.id) : undefined),
     [item]
   );
   const currentTable: TableUnit | undefined = useMemo(
@@ -199,9 +199,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               const reviewKey = `${qIdx}-${qItem.id}`;
               const res = results[qIdx];
               const qJournal =
-                qItem.section === 'q1'
-                  ? JOURNAL_QUESTIONS.find((q) => q.id === qItem.id)
-                  : undefined;
+                qItem.section === 'q1' ? resolveJournalQuestion(qItem.id) : undefined;
               const qTable =
                 qItem.section !== 'q1'
                   ? ALL_TABLE_UNITS.find((u) => u.id === qItem.id)

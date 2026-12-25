@@ -1,3 +1,7 @@
+import {
+  createDynamicInstanceId,
+  DYNAMIC_JOURNAL_TEMPLATES,
+} from '../data/dynamicJournalTemplates';
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
 import { Q2_FULL_SETS, Q3_FULL_SETS } from '../data/tableUnits';
 import type {
@@ -144,14 +148,38 @@ export function buildDailyFiveJournalQueue(
   );
   const pool = freshPool.length >= 5 ? freshPool : basePool;
 
+  // Pick 2 fresh dynamic random-number calculation questions (preferring templates not just seen)
+  const excludedTemplateIds = new Set(
+    Array.from(excludeIds ?? []).map((id) => id.split('~')[0])
+  );
+  const eligibleTemplates = DYNAMIC_JOURNAL_TEMPLATES.filter(
+    (t) => !excludedTemplateIds.has(t.id)
+  );
+  const tplPool =
+    eligibleTemplates.length >= 2 ? eligibleTemplates : DYNAMIC_JOURNAL_TEMPLATES;
+  const shuffledTpls = [...tplPool].sort(() => Math.random() - 0.5);
+  const dynamicPicked = shuffledTpls.slice(0, 2).map((t) => ({
+    section: 'q1' as const,
+    id: createDynamicInstanceId(t.id),
+  }));
+
+  // Pick remaining 3 from static pool (prioritizing due reviews & adapting difficulty)
+  const staticCount = 5 - dynamicPicked.length;
   const picked = weightedPick(
     pool,
-    5,
+    staticCount,
     getRecommendedDifficultyWeights(attempts, 'q1'),
     dueIds
   );
 
-  return picked.map((q) => ({ section: 'q1' as const, id: q.id }));
+  // Interleave gently so random calculation problems don't cluster at the very end
+  const staticItems = picked.map((q) => ({ section: 'q1' as const, id: q.id }));
+  const combined = [...staticItems, ...dynamicPicked];
+  for (let i = combined.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [combined[i], combined[j]] = [combined[j], combined[i]];
+  }
+  return combined;
 }
 
 /**

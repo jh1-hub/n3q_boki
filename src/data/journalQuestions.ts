@@ -3,6 +3,9 @@ import { JOURNAL_QUESTIONS_EXTRA } from './journalQuestionsExtra';
 import { JOURNAL_QUESTIONS_MORE } from './journalQuestionsMore';
 import { JOURNAL_QUESTIONS_PACK4 } from './journalQuestionsPack4';
 import { JOURNAL_QUESTIONS_PACK5 } from './journalQuestionsPack5';
+import { JOURNAL_QUESTIONS_PACK6 } from './journalQuestionsPack6';
+import { JOURNAL_QUESTIONS_PACK7 } from './journalQuestionsPack7';
+import { isDynamicQuestionId, resolveDynamicQuestion } from './dynamicJournalTemplates';
 
 const V = '1.0.0';
 const YEAR = 2027;
@@ -965,13 +968,58 @@ function shuffleAccountOptions(questionId: string, options: string[]): string[] 
   return unique;
 }
 
+export const Q1_TOPIC_ORDER = [
+  '商品売買',
+  '現金預金',
+  '手形・電子記録債権',
+  '債権・債務',
+  '固定資産',
+  '貸倒引当金',
+  '経過勘定・再振替',
+  '決算整理',
+  '消費税',
+  '税金・純資産',
+  '訂正仕訳',
+] as const;
+
+export function normalizeQ1Topic(rawTopic: string): string {
+  switch (rawTopic) {
+    case '経過勘定':
+    case '決算整理（経過勘定）':
+      return '経過勘定・再振替';
+    case '決算整理':
+    case '決算整理（その他）':
+      return '決算整理';
+    case '税金・その他':
+    case '税金・純資産':
+    case '純資産':
+      return '税金・純資産';
+    default:
+      return rawTopic;
+  }
+}
+
 export const JOURNAL_QUESTIONS: JournalQuestion[] = [
   ...JOURNAL_QUESTIONS_BASE,
   ...JOURNAL_QUESTIONS_EXTRA,
   ...JOURNAL_QUESTIONS_MORE,
   ...JOURNAL_QUESTIONS_PACK4,
   ...JOURNAL_QUESTIONS_PACK5,
+  ...JOURNAL_QUESTIONS_PACK6,
+  ...JOURNAL_QUESTIONS_PACK7,
 ].map((q) => ({
   ...q,
+  topic: normalizeQ1Topic(q.topic),
   accountOptions: shuffleAccountOptions(q.id, q.accountOptions),
 }));
+
+const STATIC_JOURNAL_MAP = new Map<string, JournalQuestion>(
+  JOURNAL_QUESTIONS.map((q) => [q.id, q])
+);
+
+export function resolveJournalQuestion(id: string): JournalQuestion | undefined {
+  if (isDynamicQuestionId(id)) {
+    return resolveDynamicQuestion(id);
+  }
+  return STATIC_JOURNAL_MAP.get(id);
+}
