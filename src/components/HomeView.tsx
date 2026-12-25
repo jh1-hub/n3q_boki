@@ -84,20 +84,113 @@ export const HomeView: React.FC<Props> = ({
   });
 
   return (
-    <div className="space-y-6 lg:space-y-8 fade-in-fast">
-      {/* Primary CTA: clean standalone button without verbose descriptions */}
-      <button
-        type="button"
-        onClick={onStartDaily}
-        className="w-full min-h-[60px] px-6 rounded-2xl bg-[#0F766E] text-white font-bold text-lg sm:text-xl flex items-center justify-center gap-2.5 shadow-sm hover:bg-teal-800 active:scale-[0.985] transition-all"
-      >
-        <span>
-          {dailyDraft
-            ? `今日の仕訳5題（続き ${dailyDoneCount}/${dailyTotalCount}）`
-            : '今日の仕訳5題'}
-        </span>
-        <ArrowRight className="w-5 h-5 shrink-0" />
-      </button>
+    <div className="space-y-4 sm:space-y-6 lg:space-y-7 fade-in-fast">
+      {/* Top 2 large side-by-side emoji icon tiles (□□) */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="メインメニュー">
+        {/* Left tile: 今日の仕訳5題 */}
+        <button
+          type="button"
+          onClick={onStartDaily}
+          className="group relative text-left rounded-3xl boki-daily-tile border border-teal-300/40 p-4 sm:p-5 text-white flex flex-col justify-between min-h-[168px] sm:min-h-[188px] overflow-hidden hover:brightness-105 active:scale-[0.975] transition-all"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span
+              className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 border border-white/25 text-4xl sm:text-[42px] leading-none shadow-sm group-hover:scale-105 group-hover:-rotate-3 transition-transform select-none"
+              aria-hidden="true"
+            >
+              📒
+            </span>
+            <span className="font-mono tabular-nums text-[11px] sm:text-xs font-bold text-teal-50/95 shrink-0 pt-0.5">
+              {dailyDraft
+                ? `${dailyDoneCount}/${dailyTotalCount}`
+                : `今日 ${todayCount}題`}
+            </span>
+          </div>
+
+          <div className="space-y-2 mt-4">
+            <div>
+              <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+                今日の仕訳5題
+              </h1>
+              <p className="text-[11px] sm:text-xs text-teal-50/85 mt-0.5 leading-snug">
+                {dailyDraft
+                  ? '途中から再開できます'
+                  : '3問正解でカード獲得'}
+              </p>
+            </div>
+            {/* 5-segment progress bar */}
+            <div
+              className="grid grid-cols-5 gap-1 pt-0.5"
+              aria-hidden="true"
+            >
+              {Array.from({ length: dailyTotalCount }).map((_, idx) => {
+                const filled = dailyDraft ? idx < dailyDoneCount : false;
+                return (
+                  <div
+                    key={idx}
+                    className={`h-1.5 rounded-full transition-colors ${
+                      filled ? 'bg-amber-300' : 'bg-white/25'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </button>
+
+        {/* Right tile: Card Collection */}
+        <button
+          type="button"
+          onClick={onOpenCards}
+          className="group relative text-left rounded-3xl boki-folio-banner border border-amber-300/45 p-4 sm:p-5 text-white shadow-md flex flex-col justify-between min-h-[168px] sm:min-h-[188px] overflow-hidden hover:border-amber-300/80 active:scale-[0.975] transition-all"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span
+              className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-300/15 border border-amber-200/35 text-4xl sm:text-[42px] leading-none shadow-sm group-hover:scale-105 group-hover:rotate-3 transition-transform select-none"
+              aria-hidden="true"
+            >
+              🃏
+            </span>
+            <span className="font-mono tabular-nums text-[11px] sm:text-xs font-bold text-amber-300 shrink-0 pt-0.5">
+              {cardPct}%
+            </span>
+          </div>
+
+          <div className="space-y-2 mt-4">
+            <div>
+              <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+                Card Collection
+              </h2>
+              <p className="font-mono tabular-nums text-[11px] sm:text-xs text-amber-100/90 mt-0.5 leading-snug">
+                {ownedCardsCount} / {totalCards} 枚収集
+              </p>
+            </div>
+            {/* Stacked multi-segment category progress bar */}
+            <div
+              className="flex h-2 w-full rounded-full bg-slate-950/70 border border-white/15 overflow-hidden gap-[1px] p-[1px]"
+              role="img"
+              aria-label={`コレクション状況 ${ownedCardsCount}/${totalCards}枚`}
+            >
+              {cardCategoryStats.map((cat) => {
+                const segWidth = totalCards > 0 ? (cat.total / totalCards) * 100 : 0;
+                const fillPct = cat.total > 0 ? (cat.owned / cat.total) * 100 : 0;
+                return (
+                  <div
+                    key={cat.key}
+                    className="h-full bg-white/[0.08] first:rounded-l-full last:rounded-r-full overflow-hidden"
+                    style={{ width: `${segWidth}%` }}
+                  >
+                    <div
+                      className="h-full transition-all"
+                      style={{ width: `${fillPct}%`, backgroundColor: cat.color }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </button>
+      </section>
 
       {/* Resume strip for in-progress daily 5 journal questions */}
       {dailyDraft && (
@@ -144,52 +237,20 @@ export const HomeView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Card Collection folio banner directly underneath 今日の仕訳5題 */}
+      {/* Compact category progress bar strip for Card Collection */}
       <button
         type="button"
         onClick={onOpenCards}
-        className="w-full text-left rounded-2xl border border-amber-300/40 boki-folio-banner p-4 sm:p-5 text-white shadow-md hover:border-amber-300/75 active:scale-[0.99] transition-all space-y-3.5"
+        className="w-full text-left rounded-2xl border border-amber-300/35 boki-folio-banner p-3 sm:p-4 text-white shadow-sm hover:border-amber-300/70 active:scale-[0.995] transition-all space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-[10px] font-medium tracking-[0.14em] text-amber-200/85">
-              簿記3級 図鑑 · 3問以上正解で獲得
-            </p>
-            <h2 className="text-base sm:text-lg font-bold text-white tracking-tight truncate mt-0.5">
-              Card Collection
-            </h2>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-amber-300">
-              {ownedCardsCount}/{totalCards}
-              <span className="text-[11px] font-medium text-amber-100/80 ml-0.5">枚</span>
-            </span>
-            <ArrowRight className="w-4 h-4 text-amber-200" />
-          </div>
-        </div>
-
-        <div
-          className="flex h-3.5 w-full rounded-full bg-slate-950/70 border border-white/15 overflow-hidden gap-[1px] p-[1px]"
-          role="img"
-          aria-label={`コレクション状況 ${ownedCardsCount}/${totalCards}枚`}
-        >
-          {cardCategoryStats.map((cat) => {
-            const segWidth = totalCards > 0 ? (cat.total / totalCards) * 100 : 0;
-            const fillPct = cat.total > 0 ? (cat.owned / cat.total) * 100 : 0;
-            return (
-              <div
-                key={cat.key}
-                className="h-full bg-white/[0.06] first:rounded-l-full last:rounded-r-full overflow-hidden"
-                style={{ width: `${segWidth}%` }}
-                title={`${cat.shortLabel}: ${cat.owned}/${cat.total}`}
-              >
-                <div
-                  className="h-full transition-all"
-                  style={{ width: `${fillPct}%`, backgroundColor: cat.color }}
-                />
-              </div>
-            );
-          })}
+          <span className="text-[11px] font-semibold tracking-wide text-amber-200/95">
+            カテゴリ別コレクション状況
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-amber-100/85">
+            <span>{ownedCardsCount}/{totalCards}枚</span>
+            <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+          </span>
         </div>
 
         <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
@@ -220,37 +281,12 @@ export const HomeView: React.FC<Props> = ({
         </div>
       </button>
 
-      {/* 4 Core Entry Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <button
-          type="button"
-          onClick={onStartDaily}
-          className="text-left rounded-2xl border-2 border-teal-300 bg-teal-50/90 p-5 hover:bg-teal-100/70 hover:border-[#0F766E] active:scale-[0.99] transition-all flex flex-col justify-between gap-4 min-h-[144px] shadow-xs"
-        >
-          <div className="flex items-start justify-between">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0F766E] text-white">
-              <BookOpen className="w-5 h-5" />
-            </span>
-            <span className="text-xs font-mono tabular-nums font-semibold text-[#0F766E]">
-              {dailyDraft
-                ? `途中 ${dailyDoneCount}/${dailyTotalCount}`
-                : `今日 ${todayCount}題`}
-            </span>
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-teal-950">今日の仕訳5題</h2>
-            <p className="text-xs text-teal-900/80 mt-1 leading-relaxed">
-              {dailyDraft
-                ? '途中保存済み · タップして続きから再開'
-                : 'まずはここから · 途中でやめても再開可'}
-            </p>
-          </div>
-        </button>
-
+      {/* 3 Secondary Entry Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <button
           type="button"
           onClick={() => onNavigate('topics')}
-          className="text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-4 min-h-[140px]"
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-3.5 min-h-[124px]"
         >
           <div className="flex items-start justify-between">
             <Layers className="w-5 h-5 text-[#1E3A8A]" />
@@ -267,7 +303,7 @@ export const HomeView: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onNavigate('mock-select')}
-          className="text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-4 min-h-[140px]"
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-3.5 min-h-[124px]"
         >
           <div className="flex items-start justify-between">
             <ClipboardCheck className="w-5 h-5 text-[#1E3A8A]" />
@@ -286,7 +322,7 @@ export const HomeView: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onNavigate('history')}
-          className="text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-4 min-h-[140px]"
+          className="text-left rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-3.5 min-h-[124px]"
         >
           <div className="flex items-start justify-between">
             <BarChart3 className="w-5 h-5 text-[#1E3A8A]" />
