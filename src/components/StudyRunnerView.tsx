@@ -193,9 +193,9 @@ export const StudyRunnerView: React.FC<Props> = ({
       </div>
 
       {/* Question Card */}
-      <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-5">
-        <div className="space-y-2">
-          <p className="text-xs text-slate-500">
+      <article className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 space-y-3.5">
+        <div className="space-y-1.5">
+          <p className="text-[11px] text-slate-500">
             {getSectionLabel(currentMeta.section)} · {currentMeta.topic} ·{' '}
             {getDifficultyLabel(currentMeta.difficulty)}
           </p>
@@ -204,7 +204,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               {currentTable.title}
             </h2>
           )}
-          <p className="text-sm sm:text-base text-slate-900 leading-relaxed">
+          <p className="text-[13px] sm:text-base text-slate-900 leading-relaxed">
             {currentMeta.prompt}
           </p>
         </div>
@@ -329,14 +329,14 @@ export const StudyRunnerView: React.FC<Props> = ({
         )}
       </article>
 
-      {/* Bottom sticky primary action bar (thumb reach zone) */}
-      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 z-30 bg-[#F6F8FB]/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 lg:py-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-end gap-2.5">
+      {/* Bottom sticky primary action bar (flush above compact footer nav) */}
+      <div className="fixed bottom-[52px] left-0 right-0 z-30 bg-[#F6F8FB]/95 backdrop-blur-md border-t border-slate-200 px-3 py-2">
+        <div className="max-w-5xl mx-auto flex items-center justify-end gap-2">
           {!isGraded ? (
             <button
               type="button"
               onClick={handleGrade}
-              className="w-full sm:w-auto sm:min-w-[200px] min-h-[46px] rounded-xl bg-[#1E3A8A] text-white font-semibold text-sm hover:bg-blue-900 active:scale-[0.98] transition-all"
+              className="w-full sm:w-auto sm:min-w-[180px] min-h-[42px] rounded-xl bg-[#1E3A8A] text-white font-semibold text-sm hover:bg-blue-900 active:scale-[0.98] transition-all"
             >
               {currentTable && currentTable.blanks.length > 1
                 ? 'まとめて採点する'
@@ -346,7 +346,7 @@ export const StudyRunnerView: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleNext}
-              className="w-full sm:w-auto sm:min-w-[200px] min-h-[46px] rounded-xl bg-slate-900 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-slate-800 active:scale-[0.98] transition-all"
+              className="w-full sm:w-auto sm:min-w-[180px] min-h-[42px] rounded-xl bg-slate-900 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-slate-800 active:scale-[0.98] transition-all"
             >
               <span>{index + 1 >= session.queue.length ? '結果を見る' : '次の問題へ'}</span>
               <ArrowRight className="w-4 h-4" />

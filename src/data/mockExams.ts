@@ -60,4 +60,17 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
     q2Id: 'q2-set-3',
     q3Id: 'q3-set-2',
   },
+  {
+    id: 'mock-fixed-5',
+    title: '第5回 予想模試（実戦総まとめ）',
+    description: '自己振出小切手・給料4行天引き・車両売却益・消費税還付・再振替など15問＋商品有高帳＋決算整理後試算表。',
+    difficultyLabel: '実戦応用',
+    q1Ids: [
+      'j-76', 'j-77', 'j-79', 'j-80', 'j-82',
+      'j-84', 'j-86', 'j-88', 'j-89', 'j-91',
+      'j-92', 'j-93', 'j-94', 'j-98', 'j-100',
+    ],
+    q2Id: 'q2-set-1',
+    q3Id: 'q3-set-3',
+  },
 ];

@@ -264,86 +264,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8FB] text-slate-900">
-      {/* Top Bar: 3-zone contract on desktop, compact sticky header on mobile */}
-      <header className="sticky top-0 z-30 h-13 lg:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 lg:px-8">
-        <div className="max-w-6xl mx-auto h-full flex items-center justify-between gap-8">
-          {/* Zone 1: Single text element wordmark */}
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="text-lg font-bold tracking-tight text-[#1E3A8A] whitespace-nowrap shrink-0"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            BOKI 3
-          </button>
-
-          {/* Zone 2: Desktop concise single-line nav links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
-            <button
-              type="button"
-              onClick={() => navigate('home')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 ${
-                view === 'home' ? 'border-[#1E3A8A] text-slate-900' : 'border-transparent'
-              }`}
-            >
-              ホーム
-            </button>
-            <button
-              type="button"
-              onClick={handleStartDaily}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent"
-            >
-              今日の10問
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('topics')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 ${
-                navActive('topics') ? 'border-[#1E3A8A] text-slate-900' : 'border-transparent'
-              }`}
-            >
-              分野別
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('mock-select')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 ${
-                navActive('mock-select') ? 'border-[#1E3A8A] text-slate-900' : 'border-transparent'
-              }`}
-            >
-              CBT模試
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('history')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 ${
-                navActive('history') ? 'border-[#1E3A8A] text-slate-900' : 'border-transparent'
-              }`}
-            >
-              履歴・復習
-            </button>
-          </nav>
-
-          {/* Zone 3: 1 primary utility action (Calculator) */}
-          <div className="flex items-center shrink-0">
-            <button
-              type="button"
-              onClick={() => setCalcOpen((v) => !v)}
-              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                calcOpen
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'bg-slate-900 text-white hover:bg-slate-800'
-              }`}
-            >
-              <Calculator className="w-4 h-4" />
-              <span>電卓</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 lg:px-8 py-5 lg:py-8 pb-24 lg:pb-12">
+      {/* Header intentionally removed to maximize vertical screen space for bookkeeping tables & entries */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20">
         {view === 'home' && (
           <HomeView
             attempts={attempts}
@@ -403,37 +325,38 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Fixed Bottom Tab Bar (Thumb Zone) */}
+      {/* Compact Fixed Bottom Navigation Bar (headerless layout keeps maximum content space) */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
         aria-label="メインナビゲーション"
       >
-        <div className="grid grid-cols-5 h-14 items-center">
+        <div className="max-w-5xl mx-auto grid grid-cols-6 h-13 items-center">
           {[
-            { id: 'home' as const, label: 'ホーム', Icon: Home, onClick: () => navigate('home') },
-            { id: 'today' as const, label: '今日の10問', Icon: BookOpen, onClick: handleStartDaily },
-            { id: 'topics' as const, label: '分野別', Icon: Layers, onClick: () => navigate('topics') },
-            { id: 'mock-select' as const, label: '模試', Icon: ClipboardCheck, onClick: () => navigate('mock-select') },
-            { id: 'history' as const, label: '履歴', Icon: BarChart3, onClick: () => navigate('history') },
-          ].map(({ id, label, Icon, onClick }) => {
-            const active =
-              id === 'today'
-                ? view === 'study' && studySession?.mode === 'today'
-                : navActive(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={onClick}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? 'text-[#1E3A8A]' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-medium tracking-tight">{label}</span>
-              </button>
-            );
-          })}
+            { id: 'home' as const, label: 'ホーム', Icon: Home, onClick: () => navigate('home'), active: navActive('home') },
+            {
+              id: 'today' as const,
+              label: '10問',
+              Icon: BookOpen,
+              onClick: handleStartDaily,
+              active: view === 'study' && studySession?.mode === 'today',
+            },
+            { id: 'topics' as const, label: '分野別', Icon: Layers, onClick: () => navigate('topics'), active: navActive('topics') },
+            { id: 'mock-select' as const, label: '模試', Icon: ClipboardCheck, onClick: () => navigate('mock-select'), active: navActive('mock-select') },
+            { id: 'history' as const, label: '履歴', Icon: BarChart3, onClick: () => navigate('history'), active: navActive('history') },
+            { id: 'calc' as const, label: '電卓', Icon: Calculator, onClick: () => setCalcOpen((v) => !v), active: calcOpen },
+          ].map(({ id, label, Icon, onClick, active }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={onClick}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                active ? 'text-[#1E3A8A]' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[10px] font-medium tracking-tight leading-none">{label}</span>
+            </button>
+          ))}
         </div>
       </nav>
 

@@ -12,7 +12,7 @@ import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
 import { FIXED_MOCK_EXAMS } from '../data/mockExams';
 import type { AppView, AttemptRecord, MockExamRecord, ReviewItem } from '../types';
 import { computeSectionAccuracy } from '../utils/studyEngine';
-import { OfflineReadinessText, PWAInstallButton } from './PWAControls';
+import { PWAInstallButton } from './PWAControls';
 
 interface Props {
   attempts: AttemptRecord[];
@@ -227,18 +227,10 @@ export const HomeView: React.FC<Props> = ({
         </div>
       </section>
 
-      {/* PWA readiness & install row + quiet official disclaimer */}
-      <footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-200 text-xs text-slate-500">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <OfflineReadinessText />
-            <span aria-hidden="true">·</span>
-            <span>データは端末内（IndexedDB）に自動保存</span>
-          </div>
-          <p className="text-[11px] leading-relaxed">
-            本アプリは独自の学習用ツールであり、日本商工会議所および各地商工会議所とは提携していません。採点方式は学習目安です。
-          </p>
-        </div>
+      <footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[11px] text-slate-500">
+        <p className="leading-relaxed">
+          ※独自の学習用ツールであり、日本商工会議所とは提携していません。採点方式は学習目安です。
+        </p>
         <PWAInstallButton compact />
       </footer>
     </div>

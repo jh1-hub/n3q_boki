@@ -1,5 +1,6 @@
 import type { JournalQuestion } from '../types';
 import { JOURNAL_QUESTIONS_EXTRA } from './journalQuestionsExtra';
+import { JOURNAL_QUESTIONS_MORE } from './journalQuestionsMore';
 
 const V = '1.0.0';
 const YEAR = 2027;
@@ -935,4 +936,5 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
 export const JOURNAL_QUESTIONS: JournalQuestion[] = [
   ...JOURNAL_QUESTIONS_BASE,
   ...JOURNAL_QUESTIONS_EXTRA,
+  ...JOURNAL_QUESTIONS_MORE,
 ];
