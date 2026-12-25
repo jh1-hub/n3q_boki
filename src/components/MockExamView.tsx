@@ -1,0 +1,805 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Calculator,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  Flag,
+  Shuffle,
+  XCircle,
+} from 'lucide-react';
+import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
+import { FIXED_MOCK_EXAMS } from '../data/mockExams';
+import { Q2_FULL_SETS, Q3_FULL_SETS } from '../data/tableUnits';
+import type {
+  AppSettings,
+  JournalUserAnswer,
+  MockExamRecord,
+  MockExamSet,
+  TableUserAnswer,
+} from '../types';
+import type { MockExamDraft } from '../utils/db';
+import {
+  emptyJournalAnswer,
+  emptyTableAnswer,
+  formatNumber,
+  gradeJournalQuestion,
+  gradeTableUnit,
+  isJournalAnswered,
+} from '../utils/scoring';
+import { generateRandomMockExam } from '../utils/studyEngine';
+import { JournalEditor } from './JournalEditor';
+import { TableUnitView } from './TableUnitView';
+
+const EXAM_DURATION_SEC = 60 * 60;
+
+/* ===================== SELECT SCREEN ===================== */
+export const MockSelectView: React.FC<{
+  settings: AppSettings;
+  onUpdateSettings: (next: AppSettings) => void;
+  hasDraft: boolean;
+  onResumeDraft: () => void;
+  onStartExam: (set: MockExamSet, kind: 'fixed' | 'random') => void;
+}> = ({ settings, onUpdateSettings, hasDraft, onResumeDraft, onStartExam }) => {
+  return (
+    <div className="space-y-6 fade-in-fast">
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">CBT模擬試験</h1>
+        <p className="text-xs text-slate-500 mt-1">
+          2027年4月以降の新配点（第1問45点 · 第2問25点 · 第3問30点 = 100点 / 70点合格 / 60分）
+        </p>
+      </div>
+
+      {hasDraft && (
+        <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm text-blue-950 font-medium">
+            途中保存されている模擬試験があります。
+          </p>
+          <button
+            type="button"
+            onClick={onResumeDraft}
+            className="min-h-[42px] px-4 rounded-xl bg-[#1E3A8A] text-white text-xs font-semibold hover:bg-blue-900 shrink-0"
+          >
+            続きから再開する
+          </button>
+        </div>
+      )}
+
+      {/* Physical calculator setting */}
+      <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 cursor-pointer">
+        <div>
+          <p className="text-sm font-medium text-slate-900">実物電卓で解く（内蔵電卓を隠す）</p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            本番試験と同じ環境で時間配分を練習できます。
+          </p>
+        </div>
+        <input
+          type="checkbox"
+          checked={settings.hideCalcInExam}
+          onChange={(e) =>
+            onUpdateSettings({ ...settings, hideCalcInExam: e.target.checked })
+          }
+          className="h-5 w-5 rounded border-slate-300 text-blue-700 shrink-0"
+        />
+      </label>
+
+      {/* Random Balanced Set */}
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <Shuffle className="w-4 h-4 text-[#1E3A8A]" />
+            <span>ランダム組立て模試（60分）</span>
+          </h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            第1問は難度バランス調整して15問抽選、第2・3問は検証済みの大問セット単位で組み合わせます。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onStartExam(generateRandomMockExam(), 'random')}
+          className="min-h-[46px] px-5 rounded-xl bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-blue-900 whitespace-nowrap shrink-0"
+        >
+          ランダム模試を開始
+        </button>
+      </div>
+
+      {/* Fixed Sets */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-800">固定予想模試セット</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {FIXED_MOCK_EXAMS.map((set) => (
+            <button
+              key={set.id}
+              type="button"
+              onClick={() => onStartExam(set, 'fixed')}
+              className="text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-500 transition-colors flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <p className="text-xs text-slate-500">{set.difficultyLabel} · 60分</p>
+                <h3 className="text-base font-semibold text-slate-900">{set.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{set.description}</p>
+              </div>
+              <div className="flex items-center justify-between text-xs font-semibold text-[#1E3A8A] pt-2 border-t border-slate-100">
+                <span>試験を開始する</span>
+                <ChevronRight className="w-4 h-4" />
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ===================== ACTIVE CBT EXAM SCREEN ===================== */
+export interface ExamFinishPayload {
+  record: MockExamRecord;
+  q1Answers: Record<string, JournalUserAnswer>;
+  q2Answer: TableUserAnswer;
+  q3Answer: TableUserAnswer;
+}
+
+export const MockExamActiveView: React.FC<{
+  draft: MockExamDraft;
+  hideCalc: boolean;
+  onSaveDraft: (next: MockExamDraft) => void;
+  onFinish: (payload: ExamFinishPayload) => void;
+  onFocusAmount: (label: string, setter: (value: string) => void) => void;
+  onOpenCalc: () => void;
+}> = ({ draft, hideCalc, onSaveDraft, onFinish, onFocusAmount, onOpenCalc }) => {
+  const [sectionTab, setSectionTab] = useState<'q1' | 'q2' | 'q3' | 'overview'>('q1');
+  const [q1Idx, setQ1Idx] = useState(0);
+  const [showConfirmFinish, setShowConfirmFinish] = useState(false);
+
+  const q1List = useMemo(
+    () =>
+      draft.q1Ids
+        .map((id) => JOURNAL_QUESTIONS.find((q) => q.id === id))
+        .filter((q): q is NonNullable<typeof q> => !!q),
+    [draft.q1Ids]
+  );
+  const q2Unit = useMemo(() => Q2_FULL_SETS.find((u) => u.id === draft.q2Id)!, [draft.q2Id]);
+  const q3Unit = useMemo(() => Q3_FULL_SETS.find((u) => u.id === draft.q3Id)!, [draft.q3Id]);
+
+  const submitExam = (currentDraft: MockExamDraft) => {
+    const q1Score = q1List.reduce((sum, q) => {
+      return sum + gradeJournalQuestion(q, currentDraft.q1Answers[q.id]).earnedPoints;
+    }, 0);
+    const q2Score = gradeTableUnit(q2Unit, currentDraft.q2Answer).earnedPoints;
+    const q3Score = gradeTableUnit(q3Unit, currentDraft.q3Answer).earnedPoints;
+    const totalScore = q1Score + q2Score + q3Score;
+    const elapsed = Math.min(EXAM_DURATION_SEC, Math.max(1, EXAM_DURATION_SEC - currentDraft.remainingSec));
+
+    onFinish({
+      record: {
+        id: `exam-${Date.now()}`,
+        setId: currentDraft.setId,
+        title: currentDraft.title,
+        kind: currentDraft.kind,
+        q1Score,
+        q2Score,
+        q3Score,
+        totalScore,
+        passed: totalScore >= 70,
+        durationSec: elapsed,
+        completedAt: Date.now(),
+        q1Ids: currentDraft.q1Ids,
+        q2Id: currentDraft.q2Id,
+        q3Id: currentDraft.q3Id,
+      },
+      q1Answers: currentDraft.q1Answers,
+      q2Answer: currentDraft.q2Answer,
+      q3Answer: currentDraft.q3Answer,
+    });
+  };
+
+  // Countdown timer
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (draft.remainingSec <= 1) {
+        window.clearInterval(id);
+        submitExam({ ...draft, remainingSec: 0 });
+        return;
+      }
+      onSaveDraft({ ...draft, remainingSec: draft.remainingSec - 1 });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [draft]);
+
+  const mins = Math.floor(draft.remainingSec / 60);
+  const secs = draft.remainingSec % 60;
+  const timeText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  const isLowTime = draft.remainingSec <= 300;
+
+  const q1AnsweredCount = q1List.filter((q) => isJournalAnswered(draft.q1Answers[q.id])).length;
+  const q2AnsweredCount = q2Unit.blanks.filter(
+    (b) => (draft.q2Answer.blanks[b.id] ?? '').trim() !== ''
+  ).length;
+  const q3AnsweredCount = q3Unit.blanks.filter(
+    (b) => (draft.q3Answer.blanks[b.id] ?? '').trim() !== ''
+  ).length;
+
+  const activeQ1 = q1List[q1Idx];
+  const activeFlagKey = `q1-${activeQ1?.id}`;
+
+  return (
+    <div className="min-h-screen bg-[#EDF1F6] flex flex-col">
+      {/* Authentic White/Blue/Gray CBT Header */}
+      <header className="sticky top-0 z-30 bg-[#1E3A8A] text-white px-3 sm:px-6 h-14 flex items-center justify-between gap-3 border-b border-blue-950">
+        <div className="min-w-0 flex items-center gap-3">
+          <span className="font-bold text-sm tracking-tight whitespace-nowrap shrink-0">
+            BOKI 3 模試
+          </span>
+          <span className="hidden md:inline text-xs text-blue-200 truncate">
+            {draft.title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-mono tabular-nums text-sm font-semibold ${
+              isLowTime ? 'bg-rose-600 text-white' : 'bg-blue-900/70 text-white'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>{timeText}</span>
+          </div>
+
+          {!hideCalc && (
+            <button
+              type="button"
+              onClick={onOpenCalc}
+              className="min-h-[36px] px-2.5 rounded bg-blue-800 hover:bg-blue-700 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">電卓</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowConfirmFinish(true)}
+            className="min-h-[36px] px-3 rounded bg-white text-[#1E3A8A] hover:bg-blue-50 text-xs font-bold whitespace-nowrap"
+          >
+            試験終了
+          </button>
+        </div>
+      </header>
+
+      {/* Section tabs bar */}
+      <nav className="bg-white border-b border-slate-300 px-3 sm:px-6">
+        <div className="max-w-6xl mx-auto flex items-center gap-1 overflow-x-auto">
+          {[
+            { id: 'q1' as const, label: `第1問 (${q1AnsweredCount}/${q1List.length})` },
+            { id: 'q2' as const, label: `第2問 (${q2AnsweredCount}/${q2Unit.blanks.length})` },
+            { id: 'q3' as const, label: `第3問 (${q3AnsweredCount}/${q3Unit.blanks.length})` },
+            { id: 'overview' as const, label: '解答状況確認' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSectionTab(tab.id)}
+              className={`px-3.5 min-h-[44px] text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                sectionTab === tab.id
+                  ? 'border-[#1E3A8A] text-[#1E3A8A] bg-blue-50/40'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {/* Main CBT Workspace */}
+      <main className="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-5 pb-20">
+        {sectionTab === 'q1' && activeQ1 && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Number palette */}
+            <aside className="lg:col-span-3 bg-white border border-slate-300 rounded p-3 order-2 lg:order-1">
+              <p className="text-xs font-semibold text-slate-700 mb-2">
+                第1問 設問一覧（45点）
+              </p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {q1List.map((q, i) => {
+                  const answered = isJournalAnswered(draft.q1Answers[q.id]);
+                  const flagged = !!draft.flagged[`q1-${q.id}`];
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => setQ1Idx(i)}
+                      className={`min-h-[38px] rounded border font-mono text-xs font-semibold relative transition-colors ${
+                        i === q1Idx
+                          ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                          : answered
+                          ? 'bg-blue-50 text-blue-900 border-blue-300'
+                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      {i + 1}
+                      {flagged && (
+                        <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            {/* Question panel */}
+            <section className="lg:col-span-9 bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-5 order-1 lg:order-2">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <p className="text-xs text-slate-500">
+                    第1問 問{q1Idx + 1} / {q1List.length}（3点）
+                  </p>
+                  <p className="text-sm sm:text-base text-slate-900 mt-1.5 leading-relaxed">
+                    {activeQ1.prompt}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSaveDraft({
+                      ...draft,
+                      flagged: {
+                        ...draft.flagged,
+                        [activeFlagKey]: !draft.flagged[activeFlagKey],
+                      },
+                    })
+                  }
+                  className={`min-h-[36px] px-2.5 rounded border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
+                    draft.flagged[activeFlagKey]
+                      ? 'bg-amber-50 border-amber-400 text-amber-800'
+                      : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>見直す</span>
+                </button>
+              </div>
+
+              <JournalEditor
+                question={activeQ1}
+                answer={draft.q1Answers[activeQ1.id] ?? emptyJournalAnswer(activeQ1)}
+                onChange={(next) =>
+                  onSaveDraft({
+                    ...draft,
+                    q1Answers: { ...draft.q1Answers, [activeQ1.id]: next },
+                  })
+                }
+                mode="exam"
+                onFocusAmount={onFocusAmount}
+                onOpenCalc={onOpenCalc}
+                showCalcButton={!hideCalc}
+              />
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  disabled={q1Idx === 0}
+                  onClick={() => setQ1Idx((i) => Math.max(0, i - 1))}
+                  className="min-h-[40px] px-4 rounded border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  前の問
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (q1Idx + 1 < q1List.length) setQ1Idx((i) => i + 1);
+                    else setSectionTab('q2');
+                  }}
+                  className="min-h-[40px] px-5 rounded bg-[#1E3A8A] text-white text-xs font-semibold hover:bg-blue-900"
+                >
+                  {q1Idx + 1 < q1List.length ? '次の問へ' : '第2問へ進む'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {sectionTab === 'q2' && (
+          <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
+            <div className="border-b border-slate-200 pb-3">
+              <p className="text-xs text-slate-500">第2問（25点）</p>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                {q2Unit.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-700 mt-1">{q2Unit.prompt}</p>
+            </div>
+
+            <TableUnitView
+              unit={q2Unit}
+              answer={draft.q2Answer}
+              onChange={(next) => onSaveDraft({ ...draft, q2Answer: next })}
+              mode="exam"
+              onFocusAmount={onFocusAmount}
+              onOpenCalc={onOpenCalc}
+              showCalcButton={!hideCalc}
+            />
+
+            <div className="flex justify-between pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSectionTab('q1')}
+                className="min-h-[40px] px-4 rounded border border-slate-300 bg-white text-xs font-medium text-slate-700"
+              >
+                第1問へ
+              </button>
+              <button
+                type="button"
+                onClick={() => setSectionTab('q3')}
+                className="min-h-[40px] px-5 rounded bg-[#1E3A8A] text-white text-xs font-semibold"
+              >
+                第3問へ進む
+              </button>
+            </div>
+          </section>
+        )}
+
+        {sectionTab === 'q3' && (
+          <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
+            <div className="border-b border-slate-200 pb-3">
+              <p className="text-xs text-slate-500">第3問（30点）</p>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                {q3Unit.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-700 mt-1">{q3Unit.prompt}</p>
+            </div>
+
+            <TableUnitView
+              unit={q3Unit}
+              answer={draft.q3Answer}
+              onChange={(next) => onSaveDraft({ ...draft, q3Answer: next })}
+              mode="exam"
+              onFocusAmount={onFocusAmount}
+              onOpenCalc={onOpenCalc}
+              showCalcButton={!hideCalc}
+            />
+
+            <div className="flex justify-between pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSectionTab('q2')}
+                className="min-h-[40px] px-4 rounded border border-slate-300 bg-white text-xs font-medium text-slate-700"
+              >
+                第2問へ
+              </button>
+              <button
+                type="button"
+                onClick={() => setSectionTab('overview')}
+                className="min-h-[40px] px-5 rounded bg-[#1E3A8A] text-white text-xs font-semibold"
+              >
+                解答状況を確認する
+              </button>
+            </div>
+          </section>
+        )}
+
+        {sectionTab === 'overview' && (
+          <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-5">
+            <h2 className="text-base font-bold text-slate-900 border-b border-slate-200 pb-2.5">
+              解答状況の確認
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+              <div className="border border-slate-200 rounded p-4 space-y-2">
+                <p className="font-semibold text-slate-900">第1問 仕訳（45点）</p>
+                <p className="font-mono tabular-nums text-lg font-bold text-slate-900">
+                  {q1AnsweredCount} / {q1List.length} 入力済
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSectionTab('q1')}
+                  className="text-xs text-blue-700 font-semibold hover:underline"
+                >
+                  第1問へ戻る
+                </button>
+              </div>
+              <div className="border border-slate-200 rounded p-4 space-y-2">
+                <p className="font-semibold text-slate-900">第2問 帳簿（25点）</p>
+                <p className="font-mono tabular-nums text-lg font-bold text-slate-900">
+                  {q2AnsweredCount} / {q2Unit.blanks.length} 入力済
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSectionTab('q2')}
+                  className="text-xs text-blue-700 font-semibold hover:underline"
+                >
+                  第2問へ戻る
+                </button>
+              </div>
+              <div className="border border-slate-200 rounded p-4 space-y-2">
+                <p className="font-semibold text-slate-900">第3問 決算（30点）</p>
+                <p className="font-mono tabular-nums text-lg font-bold text-slate-900">
+                  {q3AnsweredCount} / {q3Unit.blanks.length} 入力済
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSectionTab('q3')}
+                  className="text-xs text-blue-700 font-semibold hover:underline"
+                >
+                  第3問へ戻る
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowConfirmFinish(true)}
+                className="min-h-[44px] px-6 rounded bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-blue-900"
+              >
+                試験を終了して採点する
+              </button>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* End confirmation modal */}
+      {showConfirmFinish && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-xl bg-white p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-base font-bold text-slate-900">試験を終了して採点しますか？</h3>
+                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  未解答：第1問 {q1List.length - q1AnsweredCount}問 · 第2問{' '}
+                  {q2Unit.blanks.length - q2AnsweredCount}空欄 · 第3問{' '}
+                  {q3Unit.blanks.length - q3AnsweredCount}空欄
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowConfirmFinish(false)}
+                className="min-h-[42px] px-4 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                解答に戻る
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowConfirmFinish(false);
+                  submitExam(draft);
+                }}
+                className="min-h-[42px] px-5 rounded-lg bg-[#1E3A8A] text-white text-xs font-bold hover:bg-blue-900"
+              >
+                採点結果を見る
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ===================== RESULT & EXPLANATION VIEW ===================== */
+export const MockResultView: React.FC<{
+  payload: ExamFinishPayload;
+  onBackHome: () => void;
+  onViewHistory: () => void;
+}> = ({ payload, onBackHome, onViewHistory }) => {
+  const [openQ1, setOpenQ1] = useState(false);
+  const [openQ2, setOpenQ2] = useState(false);
+  const [openQ3, setOpenQ3] = useState(false);
+
+  const { record } = payload;
+  const q1List = record.q1Ids
+    .map((id) => JOURNAL_QUESTIONS.find((q) => q.id === id))
+    .filter((q): q is NonNullable<typeof q> => !!q);
+  const q2Unit = Q2_FULL_SETS.find((u) => u.id === record.q2Id)!;
+  const q3Unit = Q3_FULL_SETS.find((u) => u.id === record.q3Id)!;
+
+  const q2Res = gradeTableUnit(q2Unit, payload.q2Answer);
+  const q3Res = gradeTableUnit(q3Unit, payload.q3Answer);
+
+  const mins = Math.floor(record.durationSec / 60);
+  const secs = record.durationSec % 60;
+
+  return (
+    <div className="space-y-6 fade-in-fast">
+      {/* Score Summary */}
+      <section
+        className={`rounded-2xl border p-6 text-center space-y-3 ${
+          record.passed
+            ? 'bg-emerald-50 border-emerald-200'
+            : 'bg-white border-slate-200'
+        }`}
+      >
+        <p className="text-xs text-slate-600">
+          {record.title} · 所要時間 {mins}分{secs}秒
+        </p>
+        <div className="flex items-baseline justify-center gap-2">
+          <span className="font-mono tabular-nums text-5xl font-bold text-slate-900">
+            {record.totalScore}
+          </span>
+          <span className="text-lg text-slate-500">/ 100点</span>
+        </div>
+        <div className="inline-flex items-center gap-1.5 text-sm font-bold">
+          {record.passed ? (
+            <>
+              <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+              <span className="text-emerald-800">合格ライン到達（70点以上）</span>
+            </>
+          ) : (
+            <>
+              <XCircle className="w-5 h-5 text-rose-700" />
+              <span className="text-rose-800">合格ラインまであと {70 - record.totalScore}点</span>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Section breakdown bars */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+        <h2 className="text-sm font-semibold text-slate-900">大問別スコア（2027年度新配点）</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { label: '第1問 仕訳', score: record.q1Score, max: 45 },
+            { label: '第2問 帳簿', score: record.q2Score, max: 25 },
+            { label: '第3問 決算', score: record.q3Score, max: 30 },
+          ].map((row) => {
+            const pct = Math.round((row.score / row.max) * 100);
+            return (
+              <div key={row.label} className="space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="font-medium text-slate-700">{row.label}</span>
+                  <span className="font-mono tabular-nums font-bold text-slate-900">
+                    {row.score} / {row.max}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${pct >= 70 ? 'bg-emerald-600' : 'bg-[#1E3A8A]'}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Expandable detailed explanations */}
+      <div className="space-y-3">
+        {/* Q1 */}
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setOpenQ1((v) => !v)}
+            className="w-full px-5 py-4 flex items-center justify-between text-left min-h-[54px] hover:bg-slate-50"
+          >
+            <span className="text-sm font-semibold text-slate-900">
+              第1問 仕訳の解説（{record.q1Score}/45点）
+            </span>
+            {openQ1 ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+          </button>
+          {openQ1 && (
+            <div className="px-5 pb-4 divide-y divide-slate-100 text-xs">
+              {q1List.map((q, i) => {
+                const res = gradeJournalQuestion(q, payload.q1Answers[q.id]);
+                return (
+                  <div key={q.id} className="py-3 space-y-1">
+                    <div className="flex items-center gap-2">
+                      {res.isCorrect ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-rose-700 shrink-0" />
+                      )}
+                      <span className="font-semibold text-slate-900">問{i + 1}：{q.topic}</span>
+                    </div>
+                    <p className="text-slate-600">{q.prompt}</p>
+                    <p className="font-mono tabular-nums text-slate-800">
+                      正答：{q.debit.map((l) => `${l.account} ${formatNumber(l.amount)}`).join('・')} ／{' '}
+                      {q.credit.map((l) => `${l.account} ${formatNumber(l.amount)}`).join('・')}
+                    </p>
+                    <p className="text-slate-500">{q.summary}</p>
+                    {q.examTip && (
+                      <p className="text-[#1E3A8A]">
+                        ポイント：{q.examTip}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Q2 */}
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setOpenQ2((v) => !v)}
+            className="w-full px-5 py-4 flex items-center justify-between text-left min-h-[54px] hover:bg-slate-50"
+          >
+            <span className="text-sm font-semibold text-slate-900">
+              第2問 {q2Unit.title}の解説（{record.q2Score}/25点）
+            </span>
+            {openQ2 ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+          </button>
+          {openQ2 && (
+            <div className="px-5 pb-4 divide-y divide-slate-100 text-xs">
+              {q2Unit.blanks.map((b) => {
+                const br = q2Res.blankResults[b.id];
+                return (
+                  <div key={b.id} className="py-2.5 space-y-0.5">
+                    <p className="font-semibold text-slate-900">
+                      {br.isCorrect ? '○ ' : '× '}
+                      {b.label}（{b.points}点）
+                    </p>
+                    <p className="text-slate-600">
+                      正答：{b.inputType === 'number' ? formatNumber(b.answer) : b.answer} — {b.explanation}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Q3 */}
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setOpenQ3((v) => !v)}
+            className="w-full px-5 py-4 flex items-center justify-between text-left min-h-[54px] hover:bg-slate-50"
+          >
+            <span className="text-sm font-semibold text-slate-900">
+              第3問 {q3Unit.title}の解説（{record.q3Score}/30点）
+            </span>
+            {openQ3 ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+          </button>
+          {openQ3 && (
+            <div className="px-5 pb-4 divide-y divide-slate-100 text-xs">
+              {q3Unit.blanks.map((b) => {
+                const br = q3Res.blankResults[b.id];
+                return (
+                  <div key={b.id} className="py-2.5 space-y-0.5">
+                    <p className="font-semibold text-slate-900">
+                      {br.isCorrect ? '○ ' : '× '}
+                      {b.label}（{b.points}点）
+                    </p>
+                    <p className="text-slate-600">
+                      正答：{b.inputType === 'number' ? formatNumber(b.answer) : b.answer} — {b.explanation}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-2.5 justify-end">
+        <button
+          type="button"
+          onClick={onViewHistory}
+          className="min-h-[46px] px-5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          得点推移を見る
+        </button>
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="min-h-[46px] px-6 rounded-xl bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-blue-900"
+        >
+          ホームへ戻る
+        </button>
+      </div>
+    </div>
+  );
+};

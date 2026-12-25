@@ -1,0 +1,169 @@
+export type SectionType = 'q1' | 'q2' | 'q3';
+export type Difficulty = 'basic' | 'standard' | 'advanced';
+
+export interface JournalLine {
+  account: string;
+  amount: number;
+}
+
+export interface JournalQuestion {
+  id: string;
+  targetYear: number;
+  version: string;
+  section: 'q1';
+  topic: string;
+  difficulty: Difficulty;
+  prompt: string;
+  debit: JournalLine[];
+  credit: JournalLine[];
+  accountOptions: string[];
+  summary: string;
+  explanationSteps: string[];
+  examTip?: string;
+  patternTag?: string;
+  points: number; // default 3 in mock exam
+}
+
+export interface TableBlank {
+  id: string;
+  label: string;
+  prompt: string;
+  inputType: 'number' | 'select';
+  options?: string[];
+  answer: number | string;
+  unit?: string;
+  points: number;
+  explanation: string;
+}
+
+export interface TableCell {
+  text?: string;
+  blankId?: string;
+  align?: 'left' | 'right' | 'center';
+  bold?: boolean;
+  colSpan?: number;
+  muted?: boolean;
+  subHeader?: boolean;
+}
+
+export interface TableRow {
+  cells: TableCell[];
+  highlight?: 'total' | 'subtotal' | 'header';
+}
+
+export interface TableUnit {
+  id: string;
+  targetYear: number;
+  version: string;
+  section: 'q2' | 'q3';
+  topic: string;
+  difficulty: Difficulty;
+  isFullSet: boolean; // true = mock exam full 25/30pt unit, false = mini standalone study item
+  title: string;
+  prompt: string;
+  notes?: string[];
+  columns: { label: string; align?: 'left' | 'right' | 'center'; width?: string }[];
+  rows: TableRow[];
+  blanks: TableBlank[];
+  summary: string;
+  explanationSteps: string[];
+  totalPoints: number;
+}
+
+export interface MockExamSet {
+  id: string;
+  title: string;
+  description: string;
+  difficultyLabel: string;
+  q1Ids: string[]; // 15 items × 3pt = 45pt
+  q2Id: string; // 25pt
+  q3Id: string; // 30pt
+}
+
+export interface JournalUserAnswer {
+  debit: { account: string; amount: string }[];
+  credit: { account: string; amount: string }[];
+}
+
+export interface TableUserAnswer {
+  blanks: Record<string, string>;
+}
+
+export interface AttemptRecord {
+  id: string;
+  questionId: string;
+  section: SectionType;
+  topic: string;
+  difficulty: Difficulty;
+  isCorrect: boolean;
+  earnedPoints: number;
+  maxPoints: number;
+  mode: 'today' | 'topic' | 'review' | 'exam';
+  timestamp: number;
+}
+
+export interface ReviewItem {
+  questionId: string;
+  section: SectionType;
+  topic: string;
+  nextReviewAt: number;
+  intervalDays: number;
+  consecutiveCorrect: number;
+  wrongCount: number;
+  lastResult: boolean;
+  updatedAt: number;
+}
+
+export interface MockExamRecord {
+  id: string;
+  setId: string;
+  title: string;
+  kind: 'fixed' | 'random';
+  q1Score: number;
+  q2Score: number;
+  q3Score: number;
+  totalScore: number;
+  passed: boolean;
+  durationSec: number;
+  completedAt: number;
+  q1Ids: string[];
+  q2Id: string;
+  q3Id: string;
+}
+
+export interface AppSettings {
+  hideCalcInExam: boolean;
+  lastBackupAt: number | null;
+}
+
+export interface BackupPayload {
+  format: 'boki3-backup';
+  schemaVersion: 1;
+  exportedAt: number;
+  attempts: AttemptRecord[];
+  reviewQueue: ReviewItem[];
+  mockExams: MockExamRecord[];
+  settings: AppSettings;
+}
+
+export interface CalcState {
+  display: string;
+  accumulator: number | null;
+  pendingOp: '+' | '-' | '×' | '÷' | null;
+  resetOnNextDigit: boolean;
+  memory: number;
+  expression: string;
+  expanded: boolean;
+}
+
+export type AppView =
+  | 'home'
+  | 'today'
+  | 'topics'
+  | 'study'
+  | 'mock-select'
+  | 'mock-exam'
+  | 'mock-result'
+  | 'history';
+
+export type CalcTargetSetter = (value: string) => void;

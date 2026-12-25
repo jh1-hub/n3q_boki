@@ -1,0 +1,385 @@
+import React, { useState } from 'react';
+import {
+  Calculator,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Table2,
+  Target,
+  XCircle,
+} from 'lucide-react';
+import type { TableBlank, TableUnit, TableUserAnswer } from '../types';
+import { formatNumber } from '../utils/scoring';
+
+interface Props {
+  unit: TableUnit;
+  answer: TableUserAnswer;
+  onChange: (next: TableUserAnswer) => void;
+  mode: 'study' | 'exam';
+  graded?: boolean;
+  blankResults?: Record<string, { isCorrect: boolean; expected: string | number; userValue: string }>;
+  onFocusAmount: (label: string, setter: (value: string) => void) => void;
+  onOpenCalc?: () => void;
+  showCalcButton?: boolean;
+}
+
+export const TableUnitView: React.FC<Props> = ({
+  unit,
+  answer,
+  onChange,
+  mode,
+  graded = false,
+  blankResults,
+  onFocusAmount,
+  onOpenCalc,
+  showCalcButton = true,
+}) => {
+  // In Study Mode with multiple blanks, start with focused blank view (switchable to full table!)
+  const [viewMode, setViewMode] = useState<'single' | 'table'>(
+    mode === 'exam' || unit.blanks.length === 1 ? 'table' : 'single'
+  );
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const safeIdx = Math.min(activeIndex, Math.max(0, unit.blanks.length - 1));
+  const activeBlank: TableBlank | undefined = unit.blanks[safeIdx];
+
+  const updateBlank = (blankId: string, val: string) => {
+    if (graded) return;
+    onChange({
+      blanks: {
+        ...answer.blanks,
+        [blankId]: val,
+      },
+    });
+  };
+
+  const getBlankById = (id: string) => unit.blanks.find((b) => b.id === id);
+
+  const renderInput = (blank: TableBlank, compact: boolean) => {
+    const val = answer.blanks[blank.id] ?? '';
+    const res = graded && blankResults ? blankResults[blank.id] : undefined;
+    const baseBorder = res
+      ? res.isCorrect
+        ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+        : 'border-rose-400 bg-rose-50 text-rose-950'
+      : 'border-blue-300 bg-blue-50/40 text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20';
+
+    if (blank.inputType === 'select') {
+      return (
+        <select
+          disabled={graded}
+          aria-label={blank.label}
+          value={val}
+          onChange={(e) => updateBlank(blank.id, e.target.value)}
+          className={`w-full border font-medium focus:outline-none ${baseBorder} ${
+            compact
+              ? 'min-h-[36px] px-2 text-xs rounded'
+              : 'min-h-[48px] px-3 text-sm rounded-xl'
+          }`}
+        >
+          <option value="">選択してください</option>
+          {(blank.options ?? []).map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    return (
+      <div className="relative flex items-center">
+        <input
+          type="text"
+          inputMode="numeric"
+          disabled={graded}
+          aria-label={blank.label}
+          value={val}
+          placeholder={compact ? '入力' : '数値を入力'}
+          onFocus={() =>
+            onFocusAmount(blank.label, (v) => updateBlank(blank.id, v))
+          }
+          onChange={(e) => {
+            const raw = e.target.value.replace(/[^0-9,-]/g, '');
+            updateBlank(blank.id, raw);
+          }}
+          className={`w-full border font-mono tabular-nums text-right focus:outline-none ${baseBorder} ${
+            compact
+              ? 'min-h-[36px] px-2 text-xs rounded min-w-[92px]'
+              : 'min-h-[50px] pl-4 pr-10 text-lg font-semibold rounded-xl'
+          }`}
+        />
+        {!compact && blank.unit && (
+          <span className="absolute right-3.5 text-sm text-slate-500 pointer-events-none">
+            {blank.unit}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const answeredCount = unit.blanks.filter((b) => (answer.blanks[b.id] ?? '').trim() !== '').length;
+
+  return (
+    <div className="space-y-4">
+      {/* Reference notes / 決算整理事項 */}
+      {unit.notes && unit.notes.length > 0 && (
+        <div
+          className={`p-3.5 border text-xs leading-relaxed space-y-1 ${
+            mode === 'exam'
+              ? 'bg-slate-50 border-slate-300 rounded'
+              : 'bg-slate-50 border-slate-200 rounded-xl'
+          }`}
+        >
+          <p className="font-semibold text-slate-800 mb-1">資料・決算整理事項</p>
+          {unit.notes.map((line, i) => (
+            <p key={i} className="text-slate-700">
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {/* Mode toggle bar in Study Mode when multiple blanks */}
+      {mode === 'study' && unit.blanks.length > 1 && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setViewMode('single')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] whitespace-nowrap shrink-0 ${
+                viewMode === 'single'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>空欄単位</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] whitespace-nowrap shrink-0 ${
+                viewMode === 'table'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              <span>表全体を見る</span>
+            </button>
+          </div>
+
+          <span className="text-xs font-mono tabular-nums text-slate-500">
+            入力済 {answeredCount} / {unit.blanks.length}
+          </span>
+        </div>
+      )}
+
+      {/* Single Blank Focus Mode (Study Mode) */}
+      {viewMode === 'single' && activeBlank && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>
+              空欄 {safeIdx + 1} / {unit.blanks.length}
+            </span>
+            <span className="font-mono tabular-nums">{activeBlank.points}点</span>
+          </div>
+
+          <div>
+            <h4 className="text-base font-semibold text-slate-900">{activeBlank.label}</h4>
+            <p className="text-sm text-slate-600 mt-1">{activeBlank.prompt}</p>
+          </div>
+
+          {renderInput(activeBlank, false)}
+
+          {graded && blankResults && blankResults[activeBlank.id] && (
+            <div
+              className={`p-3 rounded-xl text-xs space-y-1 ${
+                blankResults[activeBlank.id].isCorrect
+                  ? 'bg-emerald-50 text-emerald-900'
+                  : 'bg-rose-50 text-rose-900'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 font-semibold">
+                {blankResults[activeBlank.id].isCorrect ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>正解</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-4 h-4" />
+                    <span>
+                      不正解（正解：
+                      {activeBlank.inputType === 'number'
+                        ? `${formatNumber(blankResults[activeBlank.id].expected)}${activeBlank.unit ?? ''}`
+                        : String(blankResults[activeBlank.id].expected)}
+                      ）
+                    </span>
+                  </>
+                )}
+              </div>
+              <p className="leading-relaxed">{activeBlank.explanation}</p>
+            </div>
+          )}
+
+          {/* Prev / Next blank buttons */}
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              disabled={safeIdx === 0}
+              onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+              className="inline-flex items-center gap-1 px-3 min-h-[42px] rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>前の空欄</span>
+            </button>
+
+            {showCalcButton && onOpenCalc && !graded && (
+              <button
+                type="button"
+                onClick={onOpenCalc}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[42px] rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-medium"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>電卓</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={safeIdx >= unit.blanks.length - 1}
+              onClick={() => setActiveIndex((i) => Math.min(unit.blanks.length - 1, i + 1))}
+              className="inline-flex items-center gap-1 px-3 min-h-[42px] rounded-xl bg-[#1E3A8A] text-white text-xs font-medium hover:bg-blue-900 disabled:opacity-40"
+            >
+              <span>次の空欄</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full Table View */}
+      {viewMode === 'table' && (
+        <div className="space-y-2">
+          <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
+            <table className="w-full border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className={mode === 'exam' ? 'bg-slate-100' : 'bg-slate-50'}>
+                  {unit.columns.map((col, idx) => (
+                    <th
+                      key={idx}
+                      style={{ minWidth: col.width }}
+                      className={`px-2.5 py-2.5 font-semibold text-slate-700 border-b border-r last:border-r-0 border-slate-300 whitespace-nowrap ${
+                        col.align === 'right'
+                          ? 'text-right'
+                          : col.align === 'center'
+                          ? 'text-center'
+                          : 'text-left'
+                      }`}
+                    >
+                      {col.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {unit.rows.map((row, rIdx) => (
+                  <tr
+                    key={rIdx}
+                    className={
+                      row.highlight === 'total'
+                        ? 'bg-blue-50/50 border-t-2 border-slate-400'
+                        : row.highlight === 'subtotal'
+                        ? 'bg-slate-50 border-t border-slate-300'
+                        : 'border-b border-slate-200 last:border-b-0'
+                    }
+                  >
+                    {row.cells.map((cell, cIdx) => {
+                      if (cell.blankId) {
+                        const blank = getBlankById(cell.blankId);
+                        if (!blank) return <td key={cIdx} />;
+                        const blankIdx = unit.blanks.findIndex((b) => b.id === blank.id);
+                        const res = graded && blankResults ? blankResults[blank.id] : undefined;
+                        return (
+                          <td
+                            key={cIdx}
+                            colSpan={cell.colSpan}
+                            className="p-1.5 border-r last:border-r-0 border-slate-200 align-middle"
+                          >
+                            {mode === 'study' && unit.blanks.length > 1 && !graded ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveIndex(blankIdx);
+                                  setViewMode('single');
+                                }}
+                                className={`w-full min-h-[38px] px-2.5 rounded-lg border text-right font-mono tabular-nums text-xs transition-colors flex items-center justify-between gap-2 ${
+                                  (answer.blanks[blank.id] ?? '').trim() !== ''
+                                    ? 'bg-blue-50 border-blue-400 text-blue-950 font-semibold'
+                                    : 'bg-white border-dashed border-blue-400 text-blue-700 hover:bg-blue-50/60'
+                                }`}
+                              >
+                                <span className="font-sans text-[11px] text-slate-500 truncate">
+                                  {blank.label.split(' ')[0]}
+                                </span>
+                                <span>
+                                  {(answer.blanks[blank.id] ?? '').trim() !== ''
+                                    ? blank.inputType === 'number'
+                                      ? formatNumber(answer.blanks[blank.id])
+                                      : answer.blanks[blank.id]
+                                    : '入力'}
+                                </span>
+                              </button>
+                            ) : (
+                              <div className="space-y-1">
+                                {renderInput(blank, true)}
+                                {res && !res.isCorrect && (
+                                  <div className="text-[11px] text-rose-700 text-right font-mono tabular-nums">
+                                    正:{' '}
+                                    {blank.inputType === 'number'
+                                      ? formatNumber(res.expected)
+                                      : String(res.expected)}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        );
+                      }
+
+                      return (
+                        <td
+                          key={cIdx}
+                          colSpan={cell.colSpan}
+                          className={`px-2.5 py-2 border-r last:border-r-0 border-slate-200 whitespace-nowrap ${
+                            cell.align === 'right'
+                              ? 'text-right font-mono tabular-nums'
+                              : cell.align === 'center'
+                              ? 'text-center'
+                              : 'text-left'
+                          } ${cell.bold ? 'font-semibold text-slate-900' : 'text-slate-800'} ${
+                            cell.muted ? 'text-slate-400' : ''
+                          }`}
+                        >
+                          {cell.text}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {mode === 'study' && unit.blanks.length > 1 && !graded && (
+            <p className="text-xs text-slate-500">
+              表中の空欄をタップすると、入力値を保持したまま空欄単位の拡大画面へ戻ります。
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "BOKI 3 — 日商簿記3級 CBT対策",
+  "description": "スマホ片手学習とPC対応CBT模擬試験を備えた日商簿記3級対策PWA（2027年4月以降の新配点対応・オフライン動作・ログイン不要）。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
