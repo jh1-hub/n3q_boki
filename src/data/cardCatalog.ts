@@ -203,14 +203,44 @@ export const CARD_MAP: Record<string, CardDefinition> = CARD_CATALOG.reduce(
   {} as Record<string, CardDefinition>
 );
 
-export type CardMasteryTier = 'none' | 'bronze' | 'silver' | 'gold' | 'master';
+export type CardMasteryTier = 'none' | 'first' | 'steady' | 'skilled' | 'master';
 
 export function getMasteryTier(count: number): CardMasteryTier {
   if (count >= 7) return 'master';
-  if (count >= 4) return 'gold';
-  if (count >= 2) return 'silver';
-  if (count >= 1) return 'bronze';
+  if (count >= 4) return 'skilled';
+  if (count >= 2) return 'steady';
+  if (count >= 1) return 'first';
   return 'none';
+}
+
+export function getMasteryLabel(tier: CardMasteryTier): string {
+  switch (tier) {
+    case 'master':
+      return '皆伝';
+    case 'skilled':
+      return '熟達';
+    case 'steady':
+      return '定着';
+    case 'first':
+      return '登録済';
+    default:
+      return '未発見';
+  }
+}
+
+export function getMasteryMarks(tier: CardMasteryTier): string {
+  switch (tier) {
+    case 'master':
+      return '✦✦✦✦';
+    case 'skilled':
+      return '◆◆◆';
+    case 'steady':
+      return '◆◆';
+    case 'first':
+      return '◆';
+    default:
+      return '';
+  }
 }
 
 export function hasDerivedRelation(card: CardDefinition): boolean {

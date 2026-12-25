@@ -144,32 +144,33 @@ export const HomeView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Card Collection summary directly underneath 今日の仕訳5題 */}
+      {/* Card Collection folio banner directly underneath 今日の仕訳5題 */}
       <button
         type="button"
         onClick={onOpenCards}
-        className="w-full text-left rounded-2xl border border-slate-200 bg-white p-4 hover:border-[#0F766E]/60 active:scale-[0.99] transition-all space-y-3"
+        className="w-full text-left rounded-2xl border border-amber-300/40 boki-folio-banner p-4 sm:p-5 text-white shadow-md hover:border-amber-300/75 active:scale-[0.99] transition-all space-y-3.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-base leading-none" aria-hidden="true">
-              🃏
-            </span>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
+          <div className="min-w-0">
+            <p className="text-[10px] font-medium tracking-[0.14em] text-amber-200/85">
+              簿記3級 図鑑 · 3問以上正解で獲得
+            </p>
+            <h2 className="text-base sm:text-lg font-bold text-white tracking-tight truncate mt-0.5">
               Card Collection
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#0F766E]">
-              {ownedCardsCount}/{totalCards}枚
+            <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-amber-300">
+              {ownedCardsCount}/{totalCards}
+              <span className="text-[11px] font-medium text-amber-100/80 ml-0.5">枚</span>
             </span>
-            <ArrowRight className="w-4 h-4 text-slate-400" />
+            <ArrowRight className="w-4 h-4 text-amber-200" />
           </div>
         </div>
 
-        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div className="h-2 rounded-full bg-white/10 border border-white/10 overflow-hidden">
           <div
-            className="h-full rounded-full bg-[#0F766E] transition-all"
+            className="h-full rounded-full bg-gradient-to-r from-teal-300 via-amber-300 to-amber-400 transition-all"
             style={{ width: `${cardPct}%` }}
           />
         </div>
@@ -178,18 +179,18 @@ export const HomeView: React.FC<Props> = ({
           {cardCategoryStats.map((cat) => (
             <div
               key={cat.key}
-              className="rounded-lg bg-slate-50 border border-slate-200/70 px-2 py-1.5"
+              className="rounded-lg bg-white/[0.08] border border-white/10 px-2 py-1.5"
             >
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <span
-                  className="w-2 h-2 rounded-full shrink-0"
+                  className="w-2.5 h-1.5 rounded-full shrink-0"
                   style={{ backgroundColor: cat.color }}
                 />
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-700 truncate">
+                <span className="text-[10px] sm:text-[11px] font-medium text-slate-100 truncate">
                   {cat.shortLabel}
                 </span>
               </div>
-              <div className="font-mono tabular-nums text-[11px] font-semibold text-slate-900 pl-3 mt-0.5">
+              <div className="font-mono tabular-nums text-[11px] font-semibold text-amber-200/95 pl-4 mt-0.5">
                 {cat.owned}/{cat.total}
               </div>
             </div>

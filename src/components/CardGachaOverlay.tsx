@@ -132,7 +132,7 @@ export const CardGachaOverlay: React.FC<Props> = ({
                 style={{ backgroundColor: !isDuplicate ? '#f59e0b' : drawnCard.color }}
               />
 
-              <div className="relative card-reveal-flip rounded-[18px] overflow-hidden">
+              <div className="relative card-reveal-flip rounded-[22px] overflow-hidden">
                 <BokiCard card={drawnCard} count={previewCount} />
                 {/* Diagonal light sweep across card on reveal */}
                 <div
