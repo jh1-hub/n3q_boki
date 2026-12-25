@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BOKI 3 — リダイレクト中</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var segments = path.split('/').filter(Boolean);
+        // If hosted on /<repo>/... redirect back to /<repo>/; otherwise /
+        var target = '/';
+        if (window.location.hostname.endsWith('.github.io') && segments.length > 0) {
+          target = '/' + segments[0] + '/';
+        }
+        window.location.replace(target + window.location.search + window.location.hash);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
