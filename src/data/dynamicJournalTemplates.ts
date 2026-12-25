@@ -309,7 +309,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '固定資産',
         difficulty: 'standard',
         patternTag: '数値ランダム：月割減価償却',
-        prompt: `当期首は4月1日である。${startMonthInfo.month}月1日に取得した備品（取得原価¥${fmt(cost)}、耐用年数${years}年、残存価額ゼロ、定額法・間接法）の決算整理仕訳を行いなさい。`,
+        prompt: `当期首は4月1日である。${startMonthInfo.month}月1日に取得した備品（取得原価¥${fmt(cost)}、耐用年数${years}年、残存価額ゼロ、定額法・間接法）の決算整理仕訳を行いなさい。なお、資産別の減価償却累計額勘定を用いること。`,
         debit: [{ account: '減価償却費', amount: dep }],
         credit: [{ account: '備品減価償却累計額', amount: dep }],
         accountOptions: opts('減価償却費', '備品減価償却累計額', '備品', '減価償却累計額'),
@@ -594,7 +594,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '税金・純資産',
         difficulty: 'advanced',
         patternTag: '数値ランダム：法人税確定',
-        prompt: `決算において、当期の法人税等の年税額が¥${fmt(annual)}と確定した。すでに中間納付額¥${fmt(interim)}を仮払法人税等として処理している。`,
+        prompt: `決算において、当期の法人税、住民税及び事業税の年税額が¥${fmt(annual)}と確定した。すでに中間納付額¥${fmt(interim)}を仮払法人税等として処理している。`,
         debit: [{ account: '法人税、住民税及び事業税', amount: annual }],
         credit: [
           { account: '仮払法人税等', amount: interim },
@@ -668,7 +668,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '訂正仕訳',
         difficulty: 'advanced',
         patternTag: '数値ランダム：訂正仕訳',
-        prompt: `広告宣伝費¥${fmt(rightAmt)}を普通預金から支払った際、誤って「通信費 ${fmt(wrongAmt)} / 普通預金 ${fmt(wrongAmt)}」と記帳していたことが判明した。訂正仕訳を行いなさい。`,
+        prompt: `広告宣伝費¥${fmt(rightAmt)}を普通預金から支払った際、誤って「通信費 ${fmt(wrongAmt)} / 普通預金 ${fmt(wrongAmt)}」と記帳していたことが判明した。訂正仕訳を行いなさい。なお、訂正にあたっては、記録の誤りのみを部分的に修正する方法（相殺後の純額）によること。`,
         debit: [
           { account: '広告宣伝費', amount: rightAmt },
           { account: '普通預金', amount: extra },
