@@ -146,6 +146,8 @@ export interface BackupPayload {
   settings: AppSettings;
 }
 
+export type CalcSizeMode = 'mini' | 'normal' | 'large';
+
 export interface CalcState {
   display: string;
   accumulator: number | null;
@@ -153,7 +155,8 @@ export interface CalcState {
   resetOnNextDigit: boolean;
   memory: number;
   expression: string;
-  expanded: boolean;
+  sizeMode: CalcSizeMode;
+  dockSide: 'right' | 'left';
 }
 
 export type AppView =

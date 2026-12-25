@@ -33,18 +33,24 @@ import type {
 } from './types';
 import {
   clearAllUserData,
+  type DailyJournalDraft,
   DEFAULT_SETTINGS,
   loadAllData,
   type MockExamDraft,
   restoreFromBackup,
   saveAttempt,
+  saveDailyDraft,
   saveExamDraft,
   saveMockExam,
   saveReviewItem,
   saveSettings,
 } from './utils/db';
 import { emptyTableAnswer } from './utils/scoring';
-import { buildDailyTenQueue, computeNextReviewItem } from './utils/studyEngine';
+import {
+  buildDailyFiveJournalQueue,
+  computeNextReviewItem,
+  getLocalDateKey,
+} from './utils/studyEngine';
 
 export default function App() {
   const [view, setView] = useState<AppView>('home');
@@ -55,6 +61,7 @@ export default function App() {
   const [mockExams, setMockExams] = useState<MockExamRecord[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [examDraft, setExamDraft] = useState<MockExamDraft | null>(null);
+  const [dailyDraft, setDailyDraft] = useState<DailyJournalDraft | null>(null);
 
   const [studySession, setStudySession] = useState<StudySession | null>(null);
   const [examResult, setExamResult] = useState<ExamFinishPayload | null>(null);
@@ -74,6 +81,7 @@ export default function App() {
       setMockExams(data.mockExams);
       setSettings(data.settings);
       setExamDraft(data.examDraft);
+      setDailyDraft(data.dailyDraft);
       setHydrated(true);
     });
     return () => {
@@ -115,16 +123,58 @@ export default function App() {
     saveSettings(next).catch(() => {});
   }, []);
 
+  const handleSaveDailyDraft = useCallback((next: DailyJournalDraft | null) => {
+    setDailyDraft(next);
+    saveDailyDraft(next).catch(() => {});
+  }, []);
+
+  const handleStartNewDaily = useCallback(
+    (excludeIds?: string[]) => {
+      const now = Date.now();
+      const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
+      const queue = buildDailyFiveJournalQueue(attempts, reviewQueue, excludeSet);
+      const sessionKey = `daily-${now}-${Math.random().toString(36).slice(2, 6)}`;
+      const draft: DailyJournalDraft = {
+        sessionKey,
+        dateKey: getLocalDateKey(now),
+        title: '今日の仕訳5題',
+        queue,
+        index: 0,
+        journalAnswers: {},
+        gradedMap: {},
+        results: [],
+        updatedAt: now,
+      };
+      setDailyDraft(draft);
+      saveDailyDraft(draft).catch(() => {});
+      setStudySession({
+        sessionKey,
+        title: '今日の仕訳5題',
+        mode: 'today',
+        queue,
+        initialDraft: draft,
+      });
+      setView('study');
+      window.scrollTo({ top: 0 });
+    },
+    [attempts, reviewQueue]
+  );
+
   const handleStartDaily = useCallback(() => {
-    const queue = buildDailyTenQueue(attempts, reviewQueue);
-    setStudySession({
-      title: '今日の10問（仕訳5・帳簿2・決算3）',
-      mode: 'today',
-      queue,
-    });
-    setView('study');
-    window.scrollTo({ top: 0 });
-  }, [attempts, reviewQueue]);
+    if (dailyDraft && dailyDraft.queue.length > 0) {
+      setStudySession({
+        sessionKey: dailyDraft.sessionKey,
+        title: dailyDraft.title,
+        mode: 'today',
+        queue: dailyDraft.queue,
+        initialDraft: dailyDraft,
+      });
+      setView('study');
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    handleStartNewDaily();
+  }, [dailyDraft, handleStartNewDaily]);
 
   const handleStartReview = useCallback(() => {
     const now = Date.now();
@@ -134,6 +184,7 @@ export default function App() {
       .map((r) => ({ section: r.section, id: r.questionId }));
     if (due.length === 0) return;
     setStudySession({
+      sessionKey: `review-${now}`,
       title: '間隔復習セッション',
       mode: 'review',
       queue: due,
@@ -144,7 +195,7 @@ export default function App() {
 
   const handleStartTopicQueue = useCallback(
     (title: string, mode: 'topic', queue: { section: SectionType; id: string }[]) => {
-      setStudySession({ title, mode, queue });
+      setStudySession({ sessionKey: `topic-${Date.now()}`, title, mode, queue });
       setView('study');
       window.scrollTo({ top: 0 });
     },
@@ -206,6 +257,7 @@ export default function App() {
     setMockExams([]);
     setSettings(DEFAULT_SETTINGS);
     setExamDraft(null);
+    setDailyDraft(null);
   }, []);
 
   const navigate = (next: AppView) => {
@@ -248,6 +300,7 @@ export default function App() {
             canPaste={calcTargetLabel !== null}
             pasteLabel={calcTargetLabel ?? undefined}
             onPaste={handlePasteFromCalc}
+            hasFooterNav={false}
           />
         )}
         <OfflineIndicator />
@@ -272,7 +325,9 @@ export default function App() {
             reviewQueue={reviewQueue}
             mockExams={mockExams}
             hasExamDraft={examDraft !== null}
+            dailyDraft={dailyDraft}
             onStartDaily={handleStartDaily}
+            onStartNewDaily={handleStartNewDaily}
             onStartReview={handleStartReview}
             onResumeExam={() => setView('mock-exam')}
             onNavigate={navigate}
@@ -285,8 +340,11 @@ export default function App() {
 
         {view === 'study' && studySession && (
           <StudyRunnerView
+            key={studySession.sessionKey}
             session={studySession}
             onRecordAttempt={handleRecordAttempt}
+            onSaveDailyDraft={handleSaveDailyDraft}
+            onStartNewDaily={handleStartNewDaily}
             onExit={() => navigate('home')}
             onFocusAmount={handleFocusAmount}
             onOpenCalc={() => setCalcOpen(true)}
@@ -335,7 +393,7 @@ export default function App() {
             { id: 'home' as const, label: 'ホーム', Icon: Home, onClick: () => navigate('home'), active: navActive('home') },
             {
               id: 'today' as const,
-              label: '10問',
+              label: '5題',
               Icon: BookOpen,
               onClick: handleStartDaily,
               active: view === 'study' && studySession?.mode === 'today',
@@ -344,19 +402,38 @@ export default function App() {
             { id: 'mock-select' as const, label: '模試', Icon: ClipboardCheck, onClick: () => navigate('mock-select'), active: navActive('mock-select') },
             { id: 'history' as const, label: '履歴', Icon: BarChart3, onClick: () => navigate('history'), active: navActive('history') },
             { id: 'calc' as const, label: '電卓', Icon: Calculator, onClick: () => setCalcOpen((v) => !v), active: calcOpen },
-          ].map(({ id, label, Icon, onClick, active }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={onClick}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                active ? 'text-[#1E3A8A]' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Icon className="w-[18px] h-[18px]" />
-              <span className="text-[10px] font-medium tracking-tight leading-none">{label}</span>
-            </button>
-          ))}
+          ].map(({ id, label, Icon, onClick, active }) =>
+            id === 'today' ? (
+              <div key={id} className="px-1 py-1 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={onClick}
+                  className={`w-full min-h-[42px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.96] shadow-xs ${
+                    active
+                      ? 'bg-teal-800 text-white ring-2 ring-teal-300'
+                      : 'bg-[#0F766E] text-white hover:bg-teal-800'
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px]" />
+                  <span className="text-[10px] font-bold tracking-tight leading-none">
+                    {label}
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <button
+                key={id}
+                type="button"
+                onClick={onClick}
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  active ? 'text-[#1E3A8A]' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px]" />
+                <span className="text-[10px] font-medium tracking-tight leading-none">{label}</span>
+              </button>
+            )
+          )}
         </div>
       </nav>
 
@@ -368,6 +445,7 @@ export default function App() {
         canPaste={calcTargetLabel !== null}
         pasteLabel={calcTargetLabel ?? undefined}
         onPaste={handlePasteFromCalc}
+        hasFooterNav={true}
       />
       <OfflineIndicator />
     </div>

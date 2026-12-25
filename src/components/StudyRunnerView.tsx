@@ -17,6 +17,7 @@ import type {
   TableUnit,
   TableUserAnswer,
 } from '../types';
+import type { DailyJournalDraft } from '../utils/db';
 import {
   emptyJournalAnswer,
   emptyTableAnswer,
@@ -29,14 +30,18 @@ import { JournalEditor } from './JournalEditor';
 import { TableUnitView } from './TableUnitView';
 
 export interface StudySession {
+  sessionKey: string;
   title: string;
   mode: 'today' | 'topic' | 'review';
   queue: { section: SectionType; id: string }[];
+  initialDraft?: DailyJournalDraft | null;
 }
 
 interface Props {
   session: StudySession;
   onRecordAttempt: (attempt: AttemptRecord) => void;
+  onSaveDailyDraft?: (draft: DailyJournalDraft | null) => void;
+  onStartNewDaily?: (excludeIds?: string[]) => void;
   onExit: () => void;
   onFocusAmount: (label: string, setter: (value: string) => void) => void;
   onOpenCalc: () => void;
@@ -45,17 +50,50 @@ interface Props {
 export const StudyRunnerView: React.FC<Props> = ({
   session,
   onRecordAttempt,
+  onSaveDailyDraft,
+  onStartNewDaily,
   onExit,
   onFocusAmount,
   onOpenCalc,
 }) => {
-  const [index, setIndex] = useState(0);
-  const [journalAnswers, setJournalAnswers] = useState<Record<string, JournalUserAnswer>>({});
+  const isDaily = session.mode === 'today';
+  const draft = isDaily ? session.initialDraft : null;
+  const [index, setIndex] = useState(() =>
+    draft ? Math.min(Math.max(0, draft.index), Math.max(0, session.queue.length - 1)) : 0
+  );
+  const [journalAnswers, setJournalAnswers] = useState<Record<string, JournalUserAnswer>>(
+    () => draft?.journalAnswers ?? {}
+  );
   const [tableAnswers, setTableAnswers] = useState<Record<string, TableUserAnswer>>({});
-  const [gradedMap, setGradedMap] = useState<Record<string, boolean>>({});
+  const [gradedMap, setGradedMap] = useState<Record<string, boolean>>(
+    () => draft?.gradedMap ?? {}
+  );
   const [showDetail, setShowDetail] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [results, setResults] = useState<{ id: string; isCorrect: boolean; earned: number; max: number }[]>([]);
+  const [expandedReviewMap, setExpandedReviewMap] = useState<Record<string, boolean>>({});
+  const [results, setResults] = useState<
+    { id: string; isCorrect: boolean; earned: number; max: number }[]
+  >(() => draft?.results ?? []);
+
+  const persistDailyProgress = (
+    nextIndex: number,
+    nextAnswers: Record<string, JournalUserAnswer>,
+    nextGradedMap: Record<string, boolean>,
+    nextResults: { id: string; isCorrect: boolean; earned: number; max: number }[]
+  ) => {
+    if (session.mode !== 'today' || !onSaveDailyDraft || !draft) return;
+    onSaveDailyDraft({
+      sessionKey: draft.sessionKey,
+      dateKey: draft.dateKey,
+      title: session.title,
+      queue: session.queue.map((q) => ({ section: 'q1' as const, id: q.id })),
+      index: nextIndex,
+      journalAnswers: nextAnswers,
+      gradedMap: nextGradedMap,
+      results: nextResults,
+      updatedAt: Date.now(),
+    });
+  };
 
   const item = session.queue[index];
 
@@ -74,26 +112,258 @@ export const StudyRunnerView: React.FC<Props> = ({
   if (finished || !item) {
     const correctCount = results.filter((r) => r.isCorrect).length;
     const rate = results.length > 0 ? Math.round((correctCount / results.length) * 100) : 0;
+    const finishedIds = session.queue.map((q) => q.id);
+
+    const formatSideLines = (lines: { account: string; amount: string | number }[]) => {
+      const nonEmpty = lines.filter(
+        (l) => l.account.trim() !== '' || String(l.amount).trim() !== ''
+      );
+      if (nonEmpty.length === 0) return ['（未入力）'];
+      return nonEmpty.map((l) => {
+        const amtText =
+          typeof l.amount === 'number'
+            ? `¥${formatNumber(l.amount)}`
+            : l.amount.trim()
+            ? `¥${formatNumber(Number(l.amount.replace(/,/g, '')) || 0)}`
+            : '¥—';
+        return `${l.account || '（未選択）'} ${amtText}`;
+      });
+    };
+
+    const toggleReview = (reviewKey: string) => {
+      setExpandedReviewMap((prev) => ({ ...prev, [reviewKey]: !prev[reviewKey] }));
+    };
+
     return (
-      <div className="max-w-lg mx-auto rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 text-center space-y-5 fade-in-fast">
-        <p className="text-xs text-slate-500">{session.title}</p>
-        <h2 className="text-2xl font-bold text-slate-900">セッション完了</h2>
-        <div className="py-3 border-y border-slate-100">
-          <span className="font-mono tabular-nums text-5xl font-bold text-[#1E3A8A]">
-            {correctCount}
-          </span>
-          <span className="text-lg text-slate-500 ml-1">/ {results.length} 正解（{rate}%）</span>
-        </div>
-        <p className="text-xs text-slate-600 leading-relaxed">
-          誤答した問題は自動的に復習キュー（翌日再出題）に登録されました。履歴画面でいつでも確認・再挑戦できます。
-        </p>
-        <button
-          type="button"
-          onClick={onExit}
-          className="w-full min-h-[48px] rounded-xl bg-[#1E3A8A] text-white font-semibold text-sm hover:bg-blue-900"
+      <div className="max-w-2xl mx-auto space-y-4 fade-in-fast pb-6">
+        {/* Result Summary Card */}
+        <section
+          className={`rounded-2xl border p-5 sm:p-6 text-center space-y-4 ${
+            isDaily
+              ? 'border-teal-200 bg-gradient-to-b from-teal-50/90 to-white'
+              : 'border-slate-200 bg-white'
+          }`}
         >
-          ホームへ戻る
-        </button>
+          <p className={`text-xs font-medium ${isDaily ? 'text-teal-800' : 'text-slate-500'}`}>
+            {session.title}
+          </p>
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+            {isDaily ? '今日の仕訳5題 クリア！' : 'セッション完了'}
+          </h2>
+          <div className="py-2.5 border-y border-slate-200/70">
+            <span
+              className={`font-mono tabular-nums text-5xl font-bold ${
+                isDaily ? 'text-[#0F766E]' : 'text-[#1E3A8A]'
+              }`}
+            >
+              {correctCount}
+            </span>
+            <span className="text-base sm:text-lg text-slate-500 ml-1.5">
+              / {results.length} 正解（{rate}%）
+            </span>
+          </div>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            誤答した問題は自動で復習キュー（翌日再出題）に登録されました。下で各問題と解答を振り返れます。
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            {isDaily && onStartNewDaily && (
+              <button
+                type="button"
+                onClick={() => onStartNewDaily(finishedIds)}
+                className="w-full min-h-[48px] rounded-xl bg-[#0F766E] text-white font-semibold text-sm hover:bg-teal-800 active:scale-[0.98] transition-all"
+              >
+                別の新しく5題を解く
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onExit}
+              className={`w-full min-h-[48px] rounded-xl font-semibold text-sm transition-all ${
+                isDaily && onStartNewDaily
+                  ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  : 'bg-[#1E3A8A] text-white hover:bg-blue-900 sm:col-span-2'
+              }`}
+            >
+              ホームへ戻る
+            </button>
+          </div>
+        </section>
+
+        {/* Full Question-by-Question Review List */}
+        <section className="space-y-3">
+          <h3 className="text-sm font-bold text-slate-900 px-1">
+            出題された問題の振り返り（全{session.queue.length}問）
+          </h3>
+          <div className="space-y-2.5">
+            {session.queue.map((qItem, qIdx) => {
+              const reviewKey = `${qIdx}-${qItem.id}`;
+              const res = results[qIdx];
+              const qJournal =
+                qItem.section === 'q1'
+                  ? JOURNAL_QUESTIONS.find((q) => q.id === qItem.id)
+                  : undefined;
+              const qTable =
+                qItem.section !== 'q1'
+                  ? ALL_TABLE_UNITS.find((u) => u.id === qItem.id)
+                  : undefined;
+              const meta = qJournal ?? qTable;
+              if (!meta) return null;
+
+              const isOk = res?.isCorrect ?? false;
+              const userAns = journalAnswers[reviewKey];
+              const isExpanded =
+                expandedReviewMap[reviewKey] !== undefined
+                  ? expandedReviewMap[reviewKey]
+                  : !isOk;
+
+              return (
+                <article
+                  key={reviewKey}
+                  className={`rounded-2xl border bg-white overflow-hidden ${
+                    isOk ? 'border-emerald-200' : 'border-rose-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleReview(reviewKey)}
+                    className={`w-full px-3.5 py-3 text-left flex items-start justify-between gap-2 transition-colors ${
+                      isOk ? 'bg-emerald-50/50 hover:bg-emerald-50' : 'bg-rose-50/60 hover:bg-rose-50'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="font-mono font-semibold text-slate-600">
+                          Q{qIdx + 1}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold ${
+                            isOk ? 'text-emerald-700' : 'text-rose-700'
+                          }`}
+                        >
+                          {isOk ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <XCircle className="w-3.5 h-3.5" />
+                          )}
+                          {isOk ? '正解' : '不正解'}
+                        </span>
+                        <span className="text-slate-500">
+                          · {meta.topic} · {getDifficultyLabel(meta.difficulty)}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-900 leading-relaxed">
+                        {meta.prompt}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-slate-500 pt-1">
+                      {isExpanded ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </span>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="p-3.5 space-y-2.5 border-t border-slate-100 text-xs">
+                      {qJournal && (
+                        <div className="space-y-2">
+                          {/* Correct Answer 50/50 */}
+                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 overflow-hidden">
+                            <div className="px-2.5 py-1 bg-emerald-100/70 text-[11px] font-semibold text-emerald-950">
+                              正答仕訳
+                            </div>
+                            <div className="grid grid-cols-2 divide-x divide-emerald-200/80 p-2 gap-2 font-mono tabular-nums text-[11px] sm:text-xs text-slate-900">
+                              <div className="space-y-0.5">
+                                <span className="font-sans text-[10px] text-slate-500 block">
+                                  借方
+                                </span>
+                                {formatSideLines(qJournal.debit).map((t, i) => (
+                                  <div key={i} className="leading-snug">
+                                    {t}
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="space-y-0.5 pl-2">
+                                <span className="font-sans text-[10px] text-slate-500 block">
+                                  貸方
+                                </span>
+                                {formatSideLines(qJournal.credit).map((t, i) => (
+                                  <div key={i} className="leading-snug">
+                                    {t}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* User Answer 50/50 (shown when incorrect or answered) */}
+                          {!isOk && userAns && (
+                            <div className="rounded-xl border border-rose-200 bg-rose-50/40 overflow-hidden">
+                              <div className="px-2.5 py-1 bg-rose-100/70 text-[11px] font-semibold text-rose-950">
+                                あなたの解答
+                              </div>
+                              <div className="grid grid-cols-2 divide-x divide-rose-200/80 p-2 gap-2 font-mono tabular-nums text-[11px] sm:text-xs text-slate-800">
+                                <div className="space-y-0.5">
+                                  <span className="font-sans text-[10px] text-slate-500 block">
+                                    借方
+                                  </span>
+                                  {formatSideLines(userAns.debit).map((t, i) => (
+                                    <div key={i} className="leading-snug">
+                                      {t}
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="space-y-0.5 pl-2">
+                                  <span className="font-sans text-[10px] text-slate-500 block">
+                                    貸方
+                                  </span>
+                                  {formatSideLines(userAns.credit).map((t, i) => (
+                                    <div key={i} className="leading-snug">
+                                      {t}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-slate-800 leading-relaxed font-medium">
+                        {meta.summary}
+                      </p>
+                      <ul className="space-y-1 list-disc list-inside text-slate-700 leading-relaxed">
+                        {meta.explanationSteps.map((st, idx) => (
+                          <li key={idx}>{st}</li>
+                        ))}
+                      </ul>
+                      {qJournal?.examTip && (
+                        <p className="rounded-lg bg-teal-50/70 border border-teal-200/70 px-2.5 py-2 text-teal-950 leading-relaxed">
+                          <span className="font-semibold">ポイント：</span>
+                          {qJournal.examTip}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Bottom quick action to jump straight into another 5 */}
+        {isDaily && onStartNewDaily && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => onStartNewDaily(finishedIds)}
+              className="w-full min-h-[48px] rounded-xl bg-[#0F766E] text-white font-semibold text-sm hover:bg-teal-800 active:scale-[0.98] transition-all"
+            >
+              別の新しく5題を解く
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -113,6 +383,7 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   const handleGrade = () => {
     if (isGraded) return;
+    let nextResults = results;
     if (currentJournal && jAns) {
       const res = gradeJournalQuestion(currentJournal, jAns);
       onRecordAttempt({
@@ -127,10 +398,11 @@ export const StudyRunnerView: React.FC<Props> = ({
         mode: session.mode,
         timestamp: Date.now(),
       });
-      setResults((p) => [
-        ...p,
+      nextResults = [
+        ...results,
         { id: currentJournal.id, isCorrect: res.isCorrect, earned: res.earnedPoints, max: res.maxPoints },
-      ]);
+      ];
+      setResults(nextResults);
     } else if (currentTable && tAns) {
       const res = gradeTableUnit(currentTable, tAns);
       onRecordAttempt({
@@ -145,21 +417,29 @@ export const StudyRunnerView: React.FC<Props> = ({
         mode: session.mode,
         timestamp: Date.now(),
       });
-      setResults((p) => [
-        ...p,
+      nextResults = [
+        ...results,
         { id: currentTable.id, isCorrect: res.isCorrect, earned: res.earnedPoints, max: res.maxPoints },
-      ]);
+      ];
+      setResults(nextResults);
     }
-    setGradedMap((m) => ({ ...m, [key]: true }));
+    const nextGradedMap = { ...gradedMap, [key]: true };
+    setGradedMap(nextGradedMap);
     setShowDetail(false);
+    persistDailyProgress(index, journalAnswers, nextGradedMap, nextResults);
   };
 
   const handleNext = () => {
     setShowDetail(false);
     if (index + 1 >= session.queue.length) {
       setFinished(true);
+      if (session.mode === 'today' && onSaveDailyDraft) {
+        onSaveDailyDraft(null);
+      }
     } else {
-      setIndex((i) => i + 1);
+      const nextIndex = index + 1;
+      setIndex(nextIndex);
+      persistDailyProgress(nextIndex, journalAnswers, gradedMap, results);
     }
   };
 
@@ -177,23 +457,34 @@ export const StudyRunnerView: React.FC<Props> = ({
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 min-h-[38px]"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>終了する</span>
+          <span>{session.mode === 'today' ? '途中保存して終了' : '終了する'}</span>
         </button>
-        <div className="text-xs text-slate-600 font-mono tabular-nums">
-          {index + 1} / {session.queue.length}
+        <div className="flex items-center gap-2 text-xs text-slate-600 font-mono tabular-nums">
+          {session.mode === 'today' && (
+            <span className="font-sans text-[11px] text-slate-400">自動保存</span>
+          )}
+          <span>
+            {index + 1} / {session.queue.length}
+          </span>
         </div>
       </div>
 
       {/* Progress bar */}
-      <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+      <div className={`h-2 rounded-full overflow-hidden ${isDaily ? 'bg-teal-100' : 'bg-slate-200'}`}>
         <div
-          className="h-full bg-[#1E3A8A] rounded-full transition-all"
+          className={`h-full rounded-full transition-all ${isDaily ? 'bg-[#0F766E]' : 'bg-[#1E3A8A]'}`}
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
       {/* Question Card */}
-      <article className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 space-y-3.5">
+      <article
+        className={`rounded-2xl border p-3 sm:p-5 space-y-3.5 ${
+          isDaily
+            ? 'border-teal-200/90 bg-gradient-to-b from-teal-50/50 via-white to-white'
+            : 'border-slate-200 bg-white'
+        }`}
+      >
         <div className="space-y-1.5">
           <p className="text-[11px] text-slate-500">
             {getSectionLabel(currentMeta.section)} · {currentMeta.topic} ·{' '}
@@ -214,7 +505,11 @@ export const StudyRunnerView: React.FC<Props> = ({
           <JournalEditor
             question={currentJournal}
             answer={jAns}
-            onChange={(next) => setJournalAnswers((p) => ({ ...p, [key]: next }))}
+            onChange={(next) => {
+              const nextAnswers = { ...journalAnswers, [key]: next };
+              setJournalAnswers(nextAnswers);
+              persistDailyProgress(index, nextAnswers, gradedMap, results);
+            }}
             mode="study"
             graded={isGraded}
             onFocusAmount={onFocusAmount}
@@ -336,7 +631,11 @@ export const StudyRunnerView: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleGrade}
-              className="w-full sm:w-auto sm:min-w-[180px] min-h-[42px] rounded-xl bg-[#1E3A8A] text-white font-semibold text-sm hover:bg-blue-900 active:scale-[0.98] transition-all"
+              className={`w-full sm:w-auto sm:min-w-[180px] min-h-[44px] rounded-xl text-white font-semibold text-sm active:scale-[0.98] transition-all ${
+                isDaily
+                  ? 'bg-[#0F766E] hover:bg-teal-800'
+                  : 'bg-[#1E3A8A] hover:bg-blue-900'
+              }`}
             >
               {currentTable && currentTable.blanks.length > 1
                 ? 'まとめて採点する'

@@ -1,6 +1,13 @@
 import React from 'react';
-import { ArrowDownLeft, Delete, Maximize2, Minimize2, X } from 'lucide-react';
-import type { CalcState } from '../types';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  Delete,
+  Maximize2,
+  Minimize2,
+  X,
+} from 'lucide-react';
+import type { CalcSizeMode, CalcState } from '../types';
 
 interface Props {
   open: boolean;
@@ -10,6 +17,7 @@ interface Props {
   canPaste: boolean;
   pasteLabel?: string;
   onPaste: (value: string) => void;
+  hasFooterNav?: boolean;
 }
 
 const MAX_DIGITS = 12;
@@ -39,6 +47,13 @@ function evaluateOp(a: number, b: number, op: '+' | '-' | '×' | '÷'): number |
   return b;
 }
 
+const SIZE_ORDER: CalcSizeMode[] = ['mini', 'normal', 'large'];
+const SIZE_LABELS: Record<CalcSizeMode, string> = {
+  mini: '小',
+  normal: '中',
+  large: '大',
+};
+
 export const INITIAL_CALC_STATE: CalcState = {
   display: '0',
   accumulator: null,
@@ -46,7 +61,8 @@ export const INITIAL_CALC_STATE: CalcState = {
   resetOnNextDigit: false,
   memory: 0,
   expression: '',
-  expanded: false,
+  sizeMode: 'normal',
+  dockSide: 'right',
 };
 
 export const CalculatorOverlay: React.FC<Props> = ({
@@ -57,6 +73,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
   canPaste,
   pasteLabel,
   onPaste,
+  hasFooterNav = true,
 }) => {
   if (!open) return null;
 
@@ -119,7 +136,8 @@ export const CalculatorOverlay: React.FC<Props> = ({
     setState((prev) => ({
       ...INITIAL_CALC_STATE,
       memory: prev.memory,
-      expanded: prev.expanded,
+      sizeMode: prev.sizeMode,
+      dockSide: prev.dockSide,
     }));
   };
 
@@ -218,76 +236,160 @@ export const CalculatorOverlay: React.FC<Props> = ({
     onPaste(rounded);
   };
 
-  const btnBase =
-    'min-h-[44px] rounded-xl font-mono text-base font-medium transition-colors active:scale-[0.97] flex items-center justify-center select-none';
+  const isMini = state.sizeMode === 'mini';
+  const isLarge = state.sizeMode === 'large';
+
+  const shrinkSize = () => {
+    const idx = SIZE_ORDER.indexOf(state.sizeMode);
+    if (idx > 0) {
+      setState((p) => ({ ...p, sizeMode: SIZE_ORDER[idx - 1] }));
+    }
+  };
+
+  const growSize = () => {
+    const idx = SIZE_ORDER.indexOf(state.sizeMode);
+    if (idx < SIZE_ORDER.length - 1) {
+      setState((p) => ({ ...p, sizeMode: SIZE_ORDER[idx + 1] }));
+    }
+  };
+
+  const btnBase = isMini
+    ? 'h-[28px] rounded-md font-mono text-xs font-medium transition-colors active:scale-[0.96] flex items-center justify-center select-none'
+    : isLarge
+    ? 'min-h-[46px] rounded-xl font-mono text-lg font-medium transition-colors active:scale-[0.97] flex items-center justify-center select-none'
+    : 'min-h-[38px] rounded-lg font-mono text-sm font-medium transition-colors active:scale-[0.97] flex items-center justify-center select-none';
+
   const btnNum = `${btnBase} bg-white text-slate-900 border border-slate-200 hover:bg-slate-50`;
-  const btnMem = `${btnBase} min-h-[40px] text-xs font-sans font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200`;
-  const btnOp = `${btnBase} bg-blue-50 text-blue-800 border border-blue-100 hover:bg-blue-100 text-lg`;
+  const btnMem = isMini
+    ? 'h-[22px] rounded text-[10px] font-sans font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center select-none active:scale-[0.96]'
+    : `${btnBase} ${isLarge ? 'min-h-[38px] text-xs' : 'min-h-[32px] text-[11px]'} font-sans font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200`;
+  const btnOp = `${btnBase} bg-blue-50 text-blue-800 border border-blue-100 hover:bg-blue-100 ${
+    isMini ? 'text-xs font-semibold' : isLarge ? 'text-xl' : 'text-base'
+  }`;
+
+  const positionClass = isLarge
+    ? `fixed inset-x-0 ${hasFooterNav ? 'bottom-[54px]' : 'bottom-0'} lg:bottom-6 lg:right-6 lg:left-auto z-50 flex justify-center lg:justify-end pointer-events-none`
+    : `fixed ${hasFooterNav ? 'bottom-[56px]' : 'bottom-2'} ${
+        state.dockSide === 'left' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'
+      } z-50 pointer-events-none`;
+
+  const cardWidthClass = isMini
+    ? 'w-[192px] sm:w-[212px] rounded-xl'
+    : isLarge
+    ? 'w-full max-w-md lg:w-[400px] rounded-t-2xl lg:rounded-2xl'
+    : 'w-[280px] sm:w-[310px] max-w-[calc(100vw-16px)] rounded-2xl';
 
   return (
-    <div
-      className="fixed inset-x-0 bottom-0 z-50 flex justify-center lg:justify-end lg:right-6 lg:bottom-6 lg:inset-x-auto pointer-events-none"
-      role="dialog"
-      aria-label="電卓"
-    >
+    <div className={positionClass} role="dialog" aria-label="電卓">
       <div
-        className={`sheet-slide-up pointer-events-auto w-full bg-[#F8FAFC] border-t border-slate-300 lg:border lg:rounded-2xl shadow-2xl shadow-slate-900/20 pb-safe transition-all ${
-          state.expanded
-            ? 'max-w-lg rounded-t-2xl'
-            : 'max-w-md lg:w-[340px] rounded-t-2xl'
-        }`}
+        className={`sheet-slide-up pointer-events-auto bg-[#F8FAFC]/95 backdrop-blur-sm border border-slate-300 shadow-2xl shadow-slate-900/20 overflow-hidden transition-all ${cardWidthClass}`}
       >
         {/* Top bar */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <span className="font-semibold text-slate-900">電卓</span>
+        <div
+          className={`flex items-center justify-between border-b border-slate-200 bg-slate-100/80 ${
+            isMini ? 'px-1.5 py-1' : 'px-3 py-1.5'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0 text-slate-600">
+            <span className={`font-semibold text-slate-900 shrink-0 ${isMini ? 'text-[10px]' : 'text-xs'}`}>
+              電卓
+            </span>
+            <span
+              className={`font-mono text-slate-500 shrink-0 ${isMini ? 'text-[9px]' : 'text-[10px]'}`}
+              title="現在のサイズ"
+            >
+              {SIZE_LABELS[state.sizeMode]}
+            </span>
             {state.memory !== 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums text-blue-700 font-medium">
-                  M: {formatDisplay(String(state.memory))}
-                </span>
-              </>
+              <span
+                className={`font-mono tabular-nums text-blue-700 font-medium truncate ${
+                  isMini ? 'text-[9px]' : 'text-[11px]'
+                }`}
+              >
+                M:{formatDisplay(String(state.memory))}
+              </span>
             )}
           </div>
-          <div className="flex items-center gap-1">
+
+          <div className="flex items-center gap-0.5 shrink-0">
+            {!isLarge && (
+              <button
+                type="button"
+                onClick={() =>
+                  setState((p) => ({
+                    ...p,
+                    dockSide: p.dockSide === 'right' ? 'left' : 'right',
+                  }))
+                }
+                className={`rounded text-slate-600 hover:bg-slate-200/80 flex items-center justify-center ${
+                  isMini ? 'h-6 w-6' : 'h-7 w-7'
+                }`}
+                aria-label={state.dockSide === 'right' ? '電卓を左へ移動' : '電卓を右へ移動'}
+                title={state.dockSide === 'right' ? '左へ寄せる' : '右へ寄せる'}
+              >
+                <ArrowLeftRight className={isMini ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setState((p) => ({ ...p, expanded: !p.expanded }))}
-              className="min-h-[36px] min-w-[36px] rounded-lg text-slate-600 hover:bg-slate-200/70 flex items-center justify-center"
-              aria-label={state.expanded ? '電卓を縮小' : '電卓を拡大'}
-              title={state.expanded ? '縮小' : '拡大'}
+              disabled={isMini}
+              onClick={shrinkSize}
+              className={`rounded text-slate-600 hover:bg-slate-200/80 disabled:opacity-30 flex items-center justify-center ${
+                isMini ? 'h-6 w-6' : 'h-7 w-7'
+              }`}
+              aria-label="電卓を小さくする"
+              title="縮小（小/中/大）"
             >
-              {state.expanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              <Minimize2 className={isMini ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+            </button>
+            <button
+              type="button"
+              disabled={isLarge}
+              onClick={growSize}
+              className={`rounded text-slate-600 hover:bg-slate-200/80 disabled:opacity-30 flex items-center justify-center ${
+                isMini ? 'h-6 w-6' : 'h-7 w-7'
+              }`}
+              aria-label="電卓を大きくする"
+              title="拡大（小/中/大）"
+            >
+              <Maximize2 className={isMini ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[36px] min-w-[36px] rounded-lg text-slate-600 hover:bg-slate-200/70 flex items-center justify-center"
+              className={`rounded text-slate-600 hover:bg-slate-200/80 flex items-center justify-center ${
+                isMini ? 'h-6 w-6' : 'h-7 w-7'
+              }`}
               aria-label="電卓を閉じる"
             >
-              <X className="w-4 h-4" />
+              <X className={isMini ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
             </button>
           </div>
         </div>
 
         {/* Display */}
-        <div className="px-4 pt-3 pb-2 bg-white border-b border-slate-200">
-          <div className="h-4 text-right text-[11px] font-mono tabular-nums text-slate-400 truncate">
-            {state.expression}
-          </div>
+        <div
+          className={`bg-white border-b border-slate-200 ${
+            isMini ? 'px-2 py-1' : 'px-3 pt-2 pb-1.5'
+          }`}
+        >
+          {!isMini && (
+            <div className="h-3.5 text-right text-[10px] font-mono tabular-nums text-slate-400 truncate">
+              {state.expression}
+            </div>
+          )}
           <div
             className={`text-right font-mono tabular-nums font-semibold tracking-tight text-slate-900 truncate ${
-              state.expanded ? 'text-4xl py-1' : 'text-3xl'
+              isMini ? 'text-lg leading-tight' : isLarge ? 'text-4xl py-1' : 'text-2xl leading-tight'
             }`}
           >
             {formatDisplay(state.display)}
           </div>
         </div>
 
-        <div className="p-3 space-y-2">
+        <div className={isMini ? 'p-1.5 space-y-1' : 'p-2.5 space-y-1.5'}>
           {/* Memory row */}
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className={`grid grid-cols-5 ${isMini ? 'gap-0.5' : 'gap-1'}`}>
             <button type="button" onClick={() => handleMemory('MC')} className={btnMem}>
               MC
             </button>
@@ -303,26 +405,30 @@ export const CalculatorOverlay: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleBackspace}
-              className={`${btnMem}`}
+              className={btnMem}
               aria-label="1文字削除"
             >
-              <Delete className="w-4 h-4" />
+              <Delete className={isMini ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
             </button>
           </div>
 
           {/* Main keypad */}
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className={`grid grid-cols-4 ${isMini ? 'gap-1' : 'gap-1.5'}`}>
             <button
               type="button"
               onClick={handleAllClear}
-              className={`${btnBase} bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-sans text-sm font-semibold`}
+              className={`${btnBase} bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-sans font-semibold ${
+                isMini ? 'text-[10px]' : 'text-xs'
+              }`}
             >
               AC
             </button>
             <button
               type="button"
               onClick={handleClearEntry}
-              className={`${btnBase} bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200 font-sans text-sm font-semibold`}
+              className={`${btnBase} bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200 font-sans font-semibold ${
+                isMini ? 'text-[10px]' : 'text-xs'
+              }`}
             >
               C
             </button>
@@ -388,7 +494,9 @@ export const CalculatorOverlay: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleEquals}
-              className={`${btnBase} bg-[#1E3A8A] text-white hover:bg-blue-900 text-lg`}
+              className={`${btnBase} bg-[#1E3A8A] text-white hover:bg-blue-900 ${
+                isMini ? 'text-xs' : isLarge ? 'text-xl' : 'text-base'
+              }`}
             >
               =
             </button>
@@ -399,12 +507,18 @@ export const CalculatorOverlay: React.FC<Props> = ({
             type="button"
             disabled={!canPaste || state.display === 'Error'}
             onClick={handlePaste}
-            className="w-full min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:bg-slate-200 disabled:text-slate-500 bg-emerald-700 text-white hover:bg-emerald-800"
+            className={`w-full rounded-lg font-sans font-semibold flex items-center justify-center gap-1 transition-colors disabled:bg-slate-200 disabled:text-slate-500 bg-emerald-700 text-white hover:bg-emerald-800 ${
+              isMini ? 'h-[26px] text-[10px] px-1' : isLarge ? 'min-h-[44px] text-sm px-2' : 'min-h-[36px] text-xs px-2'
+            }`}
           >
-            <ArrowDownLeft className="w-4 h-4" />
+            <ArrowDownLeft className={isMini ? 'w-3 h-3 shrink-0' : 'w-4 h-4 shrink-0'} />
             <span className="truncate">
               {canPaste
-                ? `選択欄${pasteLabel ? `（${pasteLabel}）` : ''}へ転記`
+                ? isMini
+                  ? '選択欄へ転記'
+                  : `選択欄${pasteLabel ? `（${pasteLabel}）` : ''}へ転記`
+                : isMini
+                ? '金額欄で転記可'
                 : '金額欄をタップすると転記できます'}
             </span>
           </button>

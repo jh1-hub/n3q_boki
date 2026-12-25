@@ -66,6 +66,8 @@ export const ACCOUNT_GROUPS: AccountGroup[] = [
       '未払費用',
       '未払給料',
       '未払利息',
+      '未払家賃',
+      '未払保険料',
       '前受収益',
       '前受家賃',
       '前受手数料',

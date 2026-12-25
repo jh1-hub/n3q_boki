@@ -11,7 +11,8 @@ import {
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
 import { FIXED_MOCK_EXAMS } from '../data/mockExams';
 import type { AppView, AttemptRecord, MockExamRecord, ReviewItem } from '../types';
-import { computeSectionAccuracy } from '../utils/studyEngine';
+import type { DailyJournalDraft } from '../utils/db';
+import { computeSectionAccuracy, getLocalDateKey } from '../utils/studyEngine';
 import { PWAInstallButton } from './PWAControls';
 
 interface Props {
@@ -19,7 +20,9 @@ interface Props {
   reviewQueue: ReviewItem[];
   mockExams: MockExamRecord[];
   hasExamDraft: boolean;
+  dailyDraft: DailyJournalDraft | null;
   onStartDaily: () => void;
+  onStartNewDaily: (excludeIds?: string[]) => void;
   onStartReview: () => void;
   onResumeExam: () => void;
   onNavigate: (view: AppView) => void;
@@ -30,7 +33,9 @@ export const HomeView: React.FC<Props> = ({
   reviewQueue,
   mockExams,
   hasExamDraft,
+  dailyDraft,
   onStartDaily,
+  onStartNewDaily,
   onStartReview,
   onResumeExam,
   onNavigate,
@@ -52,35 +57,53 @@ export const HomeView: React.FC<Props> = ({
     );
   }).length;
 
+  const dailyDoneCount = dailyDraft ? dailyDraft.results.length : 0;
+  const dailyTotalCount = dailyDraft ? dailyDraft.queue.length : 5;
+  const isDailyToday = dailyDraft ? dailyDraft.dateKey === getLocalDateKey() : true;
+
   return (
     <div className="space-y-6 lg:space-y-8 fade-in-fast">
-      {/* Hero / Today's primary CTA */}
-      <section className="rounded-2xl bg-[#1E3A8A] text-white p-5 sm:p-7">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-          <div className="space-y-2 max-w-2xl">
-            <p className="text-xs text-blue-200 tracking-wide">
-              2027年4月以降 新配点対応（45 / 25 / 30） · ログイン不要
-            </p>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-balance">
-              スキマ時間の仕訳演習から、本番形式のCBT模試まで。
-            </h1>
-            <p className="text-sm text-blue-100 leading-relaxed">
-              今日の10問は「仕訳5・帳簿小問2・決算整理小問3」でバランスよく出題。直近の正答率に応じて難易度を自動調整します。
-            </p>
-          </div>
+      {/* Primary CTA: clean standalone button without verbose descriptions */}
+      <button
+        type="button"
+        onClick={onStartDaily}
+        className="w-full min-h-[60px] px-6 rounded-2xl bg-[#0F766E] text-white font-bold text-lg sm:text-xl flex items-center justify-center gap-2.5 shadow-sm hover:bg-teal-800 active:scale-[0.985] transition-all"
+      >
+        <span>
+          {dailyDraft
+            ? `今日の仕訳5題（続き ${dailyDoneCount}/${dailyTotalCount}）`
+            : '今日の仕訳5題'}
+        </span>
+        <ArrowRight className="w-5 h-5 shrink-0" />
+      </button>
 
-          <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+      {/* Resume strip for in-progress daily 5 journal questions */}
+      {dailyDraft && (
+        <div className="rounded-xl border-2 border-teal-300 bg-teal-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-teal-950">
+            <BookOpen className="w-4 h-4 text-[#0F766E] shrink-0" />
+            <span>
+              {isDailyToday ? '今日の仕訳5題' : '前回の仕訳5題'}が途中です（{dailyDoneCount}/{dailyTotalCount}問 解答済み）。
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onStartNewDaily()}
+              className="min-h-[38px] px-3 rounded-lg border border-teal-300 bg-white text-teal-900 text-xs font-medium whitespace-nowrap hover:bg-teal-100/60"
+            >
+              新しく5題
+            </button>
             <button
               type="button"
               onClick={onStartDaily}
-              className="min-h-[48px] px-6 rounded-xl bg-white text-[#1E3A8A] font-semibold text-sm flex items-center justify-center gap-2 hover:bg-blue-50 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+              className="min-h-[38px] px-4 rounded-lg bg-[#0F766E] text-white text-xs font-semibold whitespace-nowrap hover:bg-teal-800"
             >
-              <span>今日の10問を始める</span>
-              <ArrowRight className="w-4 h-4" />
+              続きから再開
             </button>
           </div>
         </div>
-      </section>
+      )}
 
       {/* Draft resume strip if an exam is in progress */}
       {hasExamDraft && (
@@ -99,21 +122,29 @@ export const HomeView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 4 Core Entry Cards (matching spec §5) */}
+      {/* 4 Core Entry Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <button
           type="button"
           onClick={onStartDaily}
-          className="text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-400 transition-colors flex flex-col justify-between gap-4 min-h-[140px]"
+          className="text-left rounded-2xl border-2 border-teal-300 bg-teal-50/90 p-5 hover:bg-teal-100/70 hover:border-[#0F766E] active:scale-[0.99] transition-all flex flex-col justify-between gap-4 min-h-[144px] shadow-xs"
         >
           <div className="flex items-start justify-between">
-            <BookOpen className="w-5 h-5 text-[#1E3A8A]" />
-            <span className="text-xs font-mono tabular-nums text-slate-500">今日 {todayCount}題</span>
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0F766E] text-white">
+              <BookOpen className="w-5 h-5" />
+            </span>
+            <span className="text-xs font-mono tabular-nums font-semibold text-[#0F766E]">
+              {dailyDraft
+                ? `途中 ${dailyDoneCount}/${dailyTotalCount}`
+                : `今日 ${todayCount}題`}
+            </span>
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900">今日の10問</h2>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              仕訳5 · 帳簿2 · 決算3の自動配合ドリル
+            <h2 className="text-base font-bold text-teal-950">今日の仕訳5題</h2>
+            <p className="text-xs text-teal-900/80 mt-1 leading-relaxed">
+              {dailyDraft
+                ? '途中保存済み · タップして続きから再開'
+                : 'まずはここから · 途中でやめても再開可'}
             </p>
           </div>
         </button>

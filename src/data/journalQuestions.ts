@@ -1,6 +1,8 @@
 import type { JournalQuestion } from '../types';
 import { JOURNAL_QUESTIONS_EXTRA } from './journalQuestionsExtra';
 import { JOURNAL_QUESTIONS_MORE } from './journalQuestionsMore';
+import { JOURNAL_QUESTIONS_PACK4 } from './journalQuestionsPack4';
+import { JOURNAL_QUESTIONS_PACK5 } from './journalQuestionsPack5';
 
 const V = '1.0.0';
 const YEAR = 2027;
@@ -933,8 +935,43 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
   },
 ];
 
+function hashString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createSeededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleAccountOptions(questionId: string, options: string[]): string[] {
+  const unique = Array.from(new Set(options));
+  const rng = createSeededRandom(hashString(`acct-opts:${questionId}`));
+  for (let i = unique.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [unique[i], unique[j]] = [unique[j], unique[i]];
+  }
+  return unique;
+}
+
 export const JOURNAL_QUESTIONS: JournalQuestion[] = [
   ...JOURNAL_QUESTIONS_BASE,
   ...JOURNAL_QUESTIONS_EXTRA,
   ...JOURNAL_QUESTIONS_MORE,
-];
+  ...JOURNAL_QUESTIONS_PACK4,
+  ...JOURNAL_QUESTIONS_PACK5,
+].map((q) => ({
+  ...q,
+  accountOptions: shuffleAccountOptions(q.id, q.accountOptions),
+}));

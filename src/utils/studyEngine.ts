@@ -1,5 +1,5 @@
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
-import { Q2_FULL_SETS, Q2_MINI_QUESTIONS, Q3_FULL_SETS, Q3_MINI_QUESTIONS } from '../data/tableUnits';
+import { Q2_FULL_SETS, Q3_FULL_SETS } from '../data/tableUnits';
 import type {
   AttemptRecord,
   Difficulty,
@@ -99,44 +99,59 @@ function weightedPick<T extends { id: string; difficulty: Difficulty }>(
   return picked;
 }
 
+export function getLocalDateKey(ts = Date.now()): string {
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 /**
- * 今日の10問 (per spec §5 & §10):
- * 仕訳5題 + 帳簿系小問2題 + 決算整理系小問3題 = 10題
- * Guarantees representation across all 3 sections regardless of difficulty adaptation.
+ * 今日の仕訳5題:
+ * 第1問（仕訳）から5題を自動配合。
+ * 復習期限が到来している仕訳問題を優先しつつ、当日解答済みの問題を可能な限り避け、
+ * 直近10題の正答率に応じて難易度を調整する。
  */
-export function buildDailyTenQueue(
+export function buildDailyFiveJournalQueue(
   attempts: AttemptRecord[],
-  reviewQueue: ReviewItem[]
-): { section: SectionType; id: string }[] {
+  reviewQueue: ReviewItem[],
+  excludeIds?: Set<string>
+): { section: 'q1'; id: string }[] {
   const now = Date.now();
+  const todayKey = getLocalDateKey(now);
   const dueIds = new Set(
-    reviewQueue.filter((r) => r.nextReviewAt <= now).map((r) => r.questionId)
+    reviewQueue
+      .filter((r) => r.section === 'q1' && r.nextReviewAt <= now)
+      .map((r) => r.questionId)
+  );
+  const answeredTodayIds = new Set(
+    attempts
+      .filter((a) => a.section === 'q1' && getLocalDateKey(a.timestamp) === todayKey)
+      .map((a) => a.questionId)
   );
 
-  const q1Picked = weightedPick(
-    JOURNAL_QUESTIONS,
+  // Exclude just-finished session items first so "別の新しく5題" always feels fresh
+  const withoutExcluded =
+    excludeIds && excludeIds.size > 0
+      ? JOURNAL_QUESTIONS.filter((q) => !excludeIds.has(q.id))
+      : JOURNAL_QUESTIONS;
+  const basePool = withoutExcluded.length >= 5 ? withoutExcluded : JOURNAL_QUESTIONS;
+
+  // Prefer questions not yet solved today (still keep due reviews available if pool is small)
+  const freshPool = basePool.filter(
+    (q) => !answeredTodayIds.has(q.id) || dueIds.has(q.id)
+  );
+  const pool = freshPool.length >= 5 ? freshPool : basePool;
+
+  const picked = weightedPick(
+    pool,
     5,
     getRecommendedDifficultyWeights(attempts, 'q1'),
     dueIds
   );
-  const q2Picked = weightedPick(
-    Q2_MINI_QUESTIONS,
-    2,
-    getRecommendedDifficultyWeights(attempts, 'q2'),
-    dueIds
-  );
-  const q3Picked = weightedPick(
-    Q3_MINI_QUESTIONS,
-    3,
-    getRecommendedDifficultyWeights(attempts, 'q3'),
-    dueIds
-  );
 
-  return [
-    ...q1Picked.map((q) => ({ section: 'q1' as const, id: q.id })),
-    ...q2Picked.map((q) => ({ section: 'q2' as const, id: q.id })),
-    ...q3Picked.map((q) => ({ section: 'q3' as const, id: q.id })),
-  ];
+  return picked.map((q) => ({ section: 'q1' as const, id: q.id }));
 }
 
 /**

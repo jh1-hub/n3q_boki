@@ -36,6 +36,18 @@ export interface MockExamDraft {
   startedAt: number;
 }
 
+export interface DailyJournalDraft {
+  sessionKey: string;
+  dateKey: string;
+  title: string;
+  queue: { section: 'q1'; id: string }[];
+  index: number;
+  journalAnswers: Record<string, JournalUserAnswer>;
+  gradedMap: Record<string, boolean>;
+  results: { id: string; isCorrect: boolean; earned: number; max: number }[];
+  updatedAt: number;
+}
+
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -136,14 +148,16 @@ export async function loadAllData(): Promise<{
   mockExams: MockExamRecord[];
   settings: AppSettings;
   examDraft: MockExamDraft | null;
+  dailyDraft: DailyJournalDraft | null;
 }> {
   try {
-    const [attempts, reviewQueue, mockExams, settings, examDraft] = await Promise.all([
+    const [attempts, reviewQueue, mockExams, settings, examDraft, dailyDraft] = await Promise.all([
       txGetAll<AttemptRecord>(STORE_ATTEMPTS),
       txGetAll<ReviewItem>(STORE_REVIEW),
       txGetAll<MockExamRecord>(STORE_MOCK_EXAMS),
       txGetMeta<AppSettings>('settings'),
       txGetMeta<MockExamDraft>('examDraft'),
+      txGetMeta<DailyJournalDraft>('dailyDraft'),
     ]);
     attempts.sort((a, b) => a.timestamp - b.timestamp);
     mockExams.sort((a, b) => b.completedAt - a.completedAt);
@@ -153,6 +167,7 @@ export async function loadAllData(): Promise<{
       mockExams,
       settings: { ...DEFAULT_SETTINGS, ...(settings ?? {}) },
       examDraft,
+      dailyDraft,
     };
   } catch {
     return {
@@ -161,6 +176,7 @@ export async function loadAllData(): Promise<{
       mockExams: [],
       settings: { ...DEFAULT_SETTINGS },
       examDraft: null,
+      dailyDraft: null,
     };
   }
 }
@@ -186,6 +202,14 @@ export async function saveExamDraft(draft: MockExamDraft | null): Promise<void> 
     await txDelete(STORE_META, 'examDraft');
   } else {
     await txPut(STORE_META, { key: 'examDraft', value: draft });
+  }
+}
+
+export async function saveDailyDraft(draft: DailyJournalDraft | null): Promise<void> {
+  if (draft === null) {
+    await txDelete(STORE_META, 'dailyDraft');
+  } else {
+    await txPut(STORE_META, { key: 'dailyDraft', value: draft });
   }
 }
 
