@@ -8,7 +8,7 @@ import {
   Target,
   XCircle,
 } from 'lucide-react';
-import type { TableBlank, TableUnit, TableUserAnswer } from '../types';
+import type { QuestionFontSize, TableBlank, TableUnit, TableUserAnswer } from '../types';
 import { formatNumber } from '../utils/scoring';
 
 interface Props {
@@ -17,11 +17,42 @@ interface Props {
   onChange: (next: TableUserAnswer) => void;
   mode: 'study' | 'exam';
   graded?: boolean;
+  fontSize?: QuestionFontSize;
   blankResults?: Record<string, { isCorrect: boolean; expected: string | number; userValue: string }>;
   onFocusAmount: (label: string, setter: (value: string) => void) => void;
   onOpenCalc?: () => void;
   showCalcButton?: boolean;
 }
+
+const NOTES_FONT_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'text-[11px] leading-relaxed',
+  md: 'text-xs leading-relaxed',
+  lg: 'text-sm leading-relaxed',
+};
+
+const BLANK_TITLE_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'text-sm font-semibold text-slate-900',
+  md: 'text-base font-semibold text-slate-900',
+  lg: 'text-lg font-semibold text-slate-900',
+};
+
+const BLANK_PROMPT_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'text-xs text-slate-600 mt-1',
+  md: 'text-sm text-slate-600 mt-1',
+  lg: 'text-base text-slate-600 mt-1',
+};
+
+const TABLE_FONT_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'text-[11px] sm:text-xs',
+  md: 'text-xs sm:text-sm',
+  lg: 'text-sm sm:text-base',
+};
+
+const COMPACT_INPUT_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'min-h-[34px] px-2 text-[11px] rounded',
+  md: 'min-h-[36px] px-2 text-xs rounded',
+  lg: 'min-h-[42px] px-2.5 text-sm rounded',
+};
 
 export const TableUnitView: React.FC<Props> = ({
   unit,
@@ -29,6 +60,7 @@ export const TableUnitView: React.FC<Props> = ({
   onChange,
   mode,
   graded = false,
+  fontSize = 'md',
   blankResults,
   onFocusAmount,
   onOpenCalc,
@@ -73,7 +105,11 @@ export const TableUnitView: React.FC<Props> = ({
           onChange={(e) => updateBlank(blank.id, e.target.value)}
           className={`w-full border font-medium focus:outline-none ${baseBorder} ${
             compact
-              ? 'min-h-[36px] px-2 text-xs rounded'
+              ? COMPACT_INPUT_CLASS[fontSize]
+              : fontSize === 'lg'
+              ? 'min-h-[54px] px-3.5 text-base rounded-xl'
+              : fontSize === 'sm'
+              ? 'min-h-[44px] px-3 text-xs rounded-xl'
               : 'min-h-[48px] px-3 text-sm rounded-xl'
           }`}
         >
@@ -105,7 +141,11 @@ export const TableUnitView: React.FC<Props> = ({
           }}
           className={`w-full border font-mono tabular-nums text-right focus:outline-none ${baseBorder} ${
             compact
-              ? 'min-h-[36px] px-2 text-xs rounded min-w-[92px]'
+              ? `${COMPACT_INPUT_CLASS[fontSize]} min-w-[92px]`
+              : fontSize === 'lg'
+              ? 'min-h-[54px] pl-4 pr-10 text-xl font-semibold rounded-xl'
+              : fontSize === 'sm'
+              ? 'min-h-[46px] pl-3.5 pr-10 text-base font-semibold rounded-xl'
               : 'min-h-[50px] pl-4 pr-10 text-lg font-semibold rounded-xl'
           }`}
         />
@@ -125,7 +165,7 @@ export const TableUnitView: React.FC<Props> = ({
       {/* Reference notes / 決算整理事項 */}
       {unit.notes && unit.notes.length > 0 && (
         <div
-          className={`p-3.5 border text-xs leading-relaxed space-y-1 ${
+          className={`p-3.5 border ${NOTES_FONT_CLASS[fontSize]} space-y-1 ${
             mode === 'exam'
               ? 'bg-slate-50 border-slate-300 rounded'
               : 'bg-slate-50 border-slate-200 rounded-xl'
@@ -187,15 +227,15 @@ export const TableUnitView: React.FC<Props> = ({
           </div>
 
           <div>
-            <h4 className="text-base font-semibold text-slate-900">{activeBlank.label}</h4>
-            <p className="text-sm text-slate-600 mt-1">{activeBlank.prompt}</p>
+            <h4 className={BLANK_TITLE_CLASS[fontSize]}>{activeBlank.label}</h4>
+            <p className={BLANK_PROMPT_CLASS[fontSize]}>{activeBlank.prompt}</p>
           </div>
 
           {renderInput(activeBlank, false)}
 
           {graded && blankResults && blankResults[activeBlank.id] && (
             <div
-              className={`p-3 rounded-xl text-xs space-y-1 ${
+              className={`p-3 rounded-xl ${NOTES_FONT_CLASS[fontSize]} space-y-1 ${
                 blankResults[activeBlank.id].isCorrect
                   ? 'bg-emerald-50 text-emerald-900'
                   : 'bg-rose-50 text-rose-900'
@@ -264,7 +304,7 @@ export const TableUnitView: React.FC<Props> = ({
       {viewMode === 'table' && (
         <div className="space-y-2">
           <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
-            <table className="w-full border-collapse text-xs sm:text-sm">
+            <table className={`w-full border-collapse ${TABLE_FONT_CLASS[fontSize]}`}>
               <thead>
                 <tr className={mode === 'exam' ? 'bg-slate-100' : 'bg-slate-50'}>
                   {unit.columns.map((col, idx) => (

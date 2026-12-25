@@ -137,6 +137,7 @@ export interface AppSettings {
   hideCalcInExam: boolean;
   lastBackupAt: number | null;
   questionFontSize?: QuestionFontSize;
+  soundEnabled?: boolean;
 }
 
 export type CardCategory =

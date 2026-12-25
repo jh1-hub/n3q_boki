@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
+  Check,
   Delete,
   Maximize2,
   Minimize2,
   X,
 } from 'lucide-react';
 import type { CalcSizeMode, CalcState } from '../types';
+import { playCalcPasteSound } from '../utils/sound';
 
 interface Props {
   open: boolean;
@@ -18,6 +20,7 @@ interface Props {
   pasteLabel?: string;
   onPaste: (value: string) => void;
   hasFooterNav?: boolean;
+  soundEnabled?: boolean;
 }
 
 const MAX_DIGITS = 12;
@@ -74,7 +77,23 @@ export const CalculatorOverlay: React.FC<Props> = ({
   pasteLabel,
   onPaste,
   hasFooterNav = true,
+  soundEnabled = true,
 }) => {
+  const [pastedFeedback, setPastedFeedback] = useState(false);
+  const pasteTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pasteTimerRef.current !== null) window.clearTimeout(pasteTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open && pastedFeedback) {
+      setPastedFeedback(false);
+    }
+  }, [open, pastedFeedback]);
+
   if (!open) return null;
 
   const pushDigit = (d: string) => {
@@ -234,6 +253,12 @@ export const CalculatorOverlay: React.FC<Props> = ({
     // Strip decimal for integer yen input while rounding cleanly
     const rounded = String(Math.round(Math.abs(val)));
     onPaste(rounded);
+    playCalcPasteSound(soundEnabled);
+    setPastedFeedback(true);
+    if (pasteTimerRef.current !== null) window.clearTimeout(pasteTimerRef.current);
+    pasteTimerRef.current = window.setTimeout(() => {
+      setPastedFeedback(false);
+    }, 1200);
   };
 
   const isMini = state.sizeMode === 'mini';
@@ -507,13 +532,23 @@ export const CalculatorOverlay: React.FC<Props> = ({
             type="button"
             disabled={!canPaste || state.display === 'Error'}
             onClick={handlePaste}
-            className={`w-full rounded-lg font-sans font-semibold flex items-center justify-center gap-1 transition-colors disabled:bg-slate-200 disabled:text-slate-500 bg-emerald-700 text-white hover:bg-emerald-800 ${
+            className={`w-full rounded-lg font-sans font-semibold flex items-center justify-center gap-1 transition-all disabled:bg-slate-200 disabled:text-slate-500 text-white ${
+              pastedFeedback
+                ? 'bg-emerald-500 ring-2 ring-emerald-300'
+                : 'bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98]'
+            } ${
               isMini ? 'h-[26px] text-[10px] px-1' : isLarge ? 'min-h-[44px] text-sm px-2' : 'min-h-[36px] text-xs px-2'
             }`}
           >
-            <ArrowDownLeft className={isMini ? 'w-3 h-3 shrink-0' : 'w-4 h-4 shrink-0'} />
+            {pastedFeedback ? (
+              <Check className={isMini ? 'w-3 h-3 shrink-0' : 'w-4 h-4 shrink-0'} />
+            ) : (
+              <ArrowDownLeft className={isMini ? 'w-3 h-3 shrink-0' : 'w-4 h-4 shrink-0'} />
+            )}
             <span className="truncate">
-              {canPaste
+              {pastedFeedback
+                ? '転記しました'
+                : canPaste
                 ? isMini
                   ? '選択欄へ転記'
                   : `選択欄${pasteLabel ? `（${pasteLabel}）` : ''}へ転記`

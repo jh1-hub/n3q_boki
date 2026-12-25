@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Lock, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock, X } from 'lucide-react';
 import {
   CARD_CATALOG,
   CARD_CATEGORIES,
@@ -57,6 +57,52 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
 
   const activeOwnedCount = activeCard ? cardCollection[activeCard.id]?.count ?? 0 : 0;
   const activeTier = getMasteryTier(activeOwnedCount);
+
+  const relatedLinks = useMemo(() => {
+    if (!activeCard) return { cards: [] as CardDefinition[], unresolvedNames: [] as string[] };
+    const matched = new Map<string, CardDefinition>();
+    const unresolved: string[] = [];
+
+    const matchByLabel = (label: string): CardDefinition[] => {
+      const normalized = label.trim();
+      if (!normalized) return [];
+      return CARD_CATALOG.filter(
+        (c) =>
+          c.id !== activeCard.id &&
+          (c.name === normalized ||
+            c.name.includes(normalized) ||
+            (c.aliases ?? []).some((a) => a === normalized))
+      );
+    };
+
+    // Forward links from activeCard.derivedNames
+    for (const dName of activeCard.derivedNames ?? []) {
+      const hits = matchByLabel(dName);
+      if (hits.length === 0) {
+        unresolved.push(dName);
+      } else {
+        for (const h of hits) matched.set(h.id, h);
+      }
+    }
+
+    // Reverse links: other cards whose derivedNames point to activeCard
+    const myNames = [activeCard.name, ...(activeCard.aliases ?? [])];
+    for (const c of CARD_CATALOG) {
+      if (c.id === activeCard.id) continue;
+      if (
+        (c.derivedNames ?? []).some((dn) =>
+          myNames.some((mn) => dn === mn || mn.includes(dn) || dn.includes(mn))
+        )
+      ) {
+        matched.set(c.id, c);
+      }
+    }
+
+    return {
+      cards: Array.from(matched.values()),
+      unresolvedNames: unresolved,
+    };
+  }, [activeCard]);
 
   return (
     <div className="-mx-3 sm:-mx-6 -mt-3 sm:-mt-5 -mb-20 px-3 sm:px-6 pt-3 sm:pt-5 pb-24 min-h-dvh boki-binder-surface text-slate-100 space-y-4 fade-in-fast">
@@ -365,10 +411,47 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
                   <span>{getMasteryLabel(activeTier)}</span>
                 </span>
               </div>
-              {activeCard.derivedNames && activeCard.derivedNames.length > 0 && (
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  関連する派生カード候補：{activeCard.derivedNames.join('・')}
-                </p>
+              {(relatedLinks.cards.length > 0 || relatedLinks.unresolvedNames.length > 0) && (
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <p className="text-[11px] text-slate-300 font-medium">関連・派生カード</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {relatedLinks.cards.map((rel) => {
+                      const relOwned = (cardCollection[rel.id]?.count ?? 0) > 0;
+                      if (relOwned) {
+                        return (
+                          <button
+                            key={rel.id}
+                            type="button"
+                            onClick={() => setActiveCard(rel)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-amber-300/20 border border-white/20 hover:border-amber-300/60 px-2.5 py-1.5 text-[11px] font-medium text-white transition-colors"
+                          >
+                            <span aria-hidden="true">{rel.emoji}</span>
+                            <span>{rel.name}</span>
+                            <ArrowRight className="w-3 h-3 text-amber-300 shrink-0" />
+                          </button>
+                        );
+                      }
+                      return (
+                        <span
+                          key={rel.id}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-950/60 border border-white/10 px-2.5 py-1.5 text-[11px] text-slate-400"
+                        >
+                          <Lock className="w-3 h-3 shrink-0 opacity-70" />
+                          <span>{rel.name}</span>
+                          <span className="text-[10px] text-slate-500">未発見</span>
+                        </span>
+                      );
+                    })}
+                    {relatedLinks.unresolvedNames.map((label) => (
+                      <span
+                        key={label}
+                        className="inline-flex items-center rounded-lg bg-white/[0.04] border border-white/10 px-2.5 py-1.5 text-[11px] text-slate-400"
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               )}
               {activeCard.aliases && activeCard.aliases.length > 0 && (
                 <p className="text-[11px] text-slate-400">

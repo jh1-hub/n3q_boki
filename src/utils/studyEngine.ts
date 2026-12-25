@@ -111,11 +111,190 @@ export function getLocalDateKey(ts = Date.now()): string {
   return `${y}-${m}-${day}`;
 }
 
+export function computeLearningStreak(
+  attempts: AttemptRecord[],
+  now = Date.now()
+): { streakDays: number; todayDailyCount: number; dailyClearedToday: boolean } {
+  const activeDates = new Set<string>();
+  let todayDailyCount = 0;
+  const todayKey = getLocalDateKey(now);
+
+  for (const a of attempts) {
+    const dk = getLocalDateKey(a.timestamp);
+    activeDates.add(dk);
+    if (a.mode === 'today' && dk === todayKey) {
+      todayDailyCount += 1;
+    }
+  }
+
+  let streakDays = 0;
+  const cursor = new Date(now);
+  cursor.setHours(12, 0, 0, 0);
+
+  // If today has no attempts yet, keep streak alive from yesterday
+  if (!activeDates.has(getLocalDateKey(cursor.getTime()))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  while (activeDates.has(getLocalDateKey(cursor.getTime()))) {
+    streakDays += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return {
+    streakDays,
+    todayDailyCount,
+    dailyClearedToday: todayDailyCount >= 5,
+  };
+}
+
+export interface WeakTopicSummary {
+  topic: string;
+  total: number;
+  correct: number;
+  wrong: number;
+  rate: number;
+}
+
+export function computeWeakestQ1Topic(
+  attempts: AttemptRecord[],
+  minAttempts = 2
+): WeakTopicSummary | null {
+  const stats = new Map<string, { total: number; correct: number }>();
+  for (const a of attempts) {
+    if (a.section !== 'q1') continue;
+    const prev = stats.get(a.topic) ?? { total: 0, correct: 0 };
+    prev.total += 1;
+    if (a.isCorrect) prev.correct += 1;
+    stats.set(a.topic, prev);
+  }
+
+  const candidates: WeakTopicSummary[] = [];
+  for (const [topic, s] of stats.entries()) {
+    if (s.total < minAttempts) continue;
+    const wrong = s.total - s.correct;
+    if (wrong <= 0) continue;
+    candidates.push({
+      topic,
+      total: s.total,
+      correct: s.correct,
+      wrong,
+      rate: Math.round((s.correct / s.total) * 100),
+    });
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.rate - b.rate || b.wrong - a.wrong || b.total - a.total);
+  return candidates[0];
+}
+
+/**
+ * 苦手トップ分野5題（履歴が足りない場合は未出題の仕訳5題を自動選出）
+ */
+export function buildTargetedFiveQueue(
+  attempts: AttemptRecord[],
+  reviewQueue: ReviewItem[],
+  excludeIds?: Set<string>
+): {
+  kind: 'weak' | 'unattempted';
+  title: string;
+  topic: string | null;
+  rate: number | null;
+  queue: { section: 'q1'; id: string }[];
+} {
+  const weak = computeWeakestQ1Topic(attempts);
+  const now = Date.now();
+  const dueIds = new Set(
+    reviewQueue
+      .filter((r) => r.section === 'q1' && r.nextReviewAt <= now)
+      .map((r) => r.questionId)
+  );
+  const lastAttemptAt = new Map<string, number>();
+  const lastCorrectMap = new Map<string, boolean>();
+  for (const a of attempts) {
+    if (a.section !== 'q1') continue;
+    const prevTs = lastAttemptAt.get(a.questionId) ?? -1;
+    if (a.timestamp >= prevTs) {
+      lastAttemptAt.set(a.questionId, a.timestamp);
+      lastCorrectMap.set(a.questionId, a.isCorrect);
+    }
+  }
+
+  const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  if (weak) {
+    const inTopicAll = JOURNAL_QUESTIONS.filter((q) => q.topic === weak.topic);
+    const inTopic =
+      excludeIds && excludeIds.size > 0
+        ? inTopicAll.filter((q) => !excludeIds.has(q.id))
+        : inTopicAll;
+    const pool = inTopic.length >= 5 ? inTopic : inTopicAll;
+
+    // Prioritize: due/last-wrong -> unattempted -> least-recently-attempted
+    const wrongOrDue = shuffle(
+      pool.filter((q) => dueIds.has(q.id) || lastCorrectMap.get(q.id) === false)
+    );
+    const unattempted = shuffle(pool.filter((q) => !lastAttemptAt.has(q.id)));
+    const olderAttempted = pool
+      .filter(
+        (q) =>
+          lastAttemptAt.has(q.id) &&
+          !dueIds.has(q.id) &&
+          lastCorrectMap.get(q.id) !== false
+      )
+      .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
+
+    const picked: typeof pool = [];
+    const seen = new Set<string>();
+    for (const q of [...wrongOrDue, ...unattempted, ...olderAttempted]) {
+      if (picked.length >= 5) break;
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      picked.push(q);
+    }
+
+    return {
+      kind: 'weak',
+      title: `苦手克服：${weak.topic} 5題`,
+      topic: weak.topic,
+      rate: weak.rate,
+      queue: picked.map((q) => ({ section: 'q1' as const, id: q.id })),
+    };
+  }
+
+  // Fallback: unattempted static Q1 questions first
+  const eligible =
+    excludeIds && excludeIds.size > 0
+      ? JOURNAL_QUESTIONS.filter((q) => !excludeIds.has(q.id))
+      : JOURNAL_QUESTIONS;
+  const basePool = eligible.length >= 5 ? eligible : JOURNAL_QUESTIONS;
+  const unattempted = shuffle(basePool.filter((q) => !lastAttemptAt.has(q.id)));
+  const olderAttempted = basePool
+    .filter((q) => lastAttemptAt.has(q.id))
+    .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
+  const picked = [...unattempted, ...olderAttempted].slice(0, 5);
+
+  return {
+    kind: 'unattempted',
+    title: '未出題の仕訳5題',
+    topic: null,
+    rate: null,
+    queue: picked.map((q) => ({ section: 'q1' as const, id: q.id })),
+  };
+}
+
 /**
  * 今日の仕訳5題:
  * 第1問（仕訳）から5題を自動配合。
- * 復習期限が到来している仕訳問題を優先しつつ、当日解答済みの問題を可能な限り避け、
- * 直近10題の正答率に応じて難易度を調整する。
+ * 復習期限が到来している仕訳問題を優先しつつ、未出題の静的問題を優先して
+ * 全334問を満遍なく回りやすくする。直近10題の正答率に応じて難易度を調整する。
  */
 export function buildDailyFiveJournalQueue(
   attempts: AttemptRecord[],
@@ -134,6 +313,16 @@ export function buildDailyFiveJournalQueue(
       .filter((a) => a.section === 'q1' && getLocalDateKey(a.timestamp) === todayKey)
       .map((a) => a.questionId)
   );
+  const lastAttemptAt = new Map<string, number>();
+  const todayDynamicTemplates = new Set<string>();
+  for (const a of attempts) {
+    if (a.section !== 'q1') continue;
+    const prevTs = lastAttemptAt.get(a.questionId) ?? -1;
+    if (a.timestamp > prevTs) lastAttemptAt.set(a.questionId, a.timestamp);
+    if (a.questionId.includes('~') && getLocalDateKey(a.timestamp) === todayKey) {
+      todayDynamicTemplates.add(a.questionId.split('~')[0]);
+    }
+  }
 
   // Exclude just-finished session items first so "別の新しく5題" always feels fresh
   const withoutExcluded =
@@ -142,38 +331,74 @@ export function buildDailyFiveJournalQueue(
       : JOURNAL_QUESTIONS;
   const basePool = withoutExcluded.length >= 5 ? withoutExcluded : JOURNAL_QUESTIONS;
 
-  // Prefer questions not yet solved today (still keep due reviews available if pool is small)
+  // Prefer questions not yet solved today (still keep due reviews available)
   const freshPool = basePool.filter(
     (q) => !answeredTodayIds.has(q.id) || dueIds.has(q.id)
   );
   const pool = freshPool.length >= 5 ? freshPool : basePool;
 
-  // Pick 2 fresh dynamic random-number calculation questions (preferring templates not just seen)
+  // Pick 2 fresh dynamic random-number calculation questions (preferring templates not just seen today)
   const excludedTemplateIds = new Set(
     Array.from(excludeIds ?? []).map((id) => id.split('~')[0])
+  );
+  const unseenTodayTemplates = DYNAMIC_JOURNAL_TEMPLATES.filter(
+    (t) => !excludedTemplateIds.has(t.id) && !todayDynamicTemplates.has(t.id)
   );
   const eligibleTemplates = DYNAMIC_JOURNAL_TEMPLATES.filter(
     (t) => !excludedTemplateIds.has(t.id)
   );
   const tplPool =
-    eligibleTemplates.length >= 2 ? eligibleTemplates : DYNAMIC_JOURNAL_TEMPLATES;
+    unseenTodayTemplates.length >= 2
+      ? unseenTodayTemplates
+      : eligibleTemplates.length >= 2
+      ? eligibleTemplates
+      : DYNAMIC_JOURNAL_TEMPLATES;
   const shuffledTpls = [...tplPool].sort(() => Math.random() - 0.5);
   const dynamicPicked = shuffledTpls.slice(0, 2).map((t) => ({
     section: 'q1' as const,
     id: createDynamicInstanceId(t.id),
   }));
 
-  // Pick remaining 3 from static pool (prioritizing due reviews & adapting difficulty)
+  // Pick remaining 3 from static pool:
+  // 1) Up to 1 due review item (so daily practice balances review + fresh discovery)
+  // 2) Unattempted static items first (using difficulty weighting)
+  // 3) Least-recently-attempted items as fallback once pool is exhausted
   const staticCount = 5 - dynamicPicked.length;
-  const picked = weightedPick(
-    pool,
-    staticCount,
-    getRecommendedDifficultyWeights(attempts, 'q1'),
-    dueIds
-  );
+  const weights = getRecommendedDifficultyWeights(attempts, 'q1');
+  const dueInPool = pool.filter((q) => dueIds.has(q.id));
+  const pickedStatic: typeof pool = [];
+  const usedIds = new Set<string>();
+
+  if (dueInPool.length > 0) {
+    const duePicked = dueInPool[Math.floor(Math.random() * dueInPool.length)];
+    pickedStatic.push(duePicked);
+    usedIds.add(duePicked.id);
+  }
+
+  const remainingNeeded = staticCount - pickedStatic.length;
+  if (remainingNeeded > 0) {
+    const unattemptedPool = pool.filter(
+      (q) => !usedIds.has(q.id) && !lastAttemptAt.has(q.id)
+    );
+    if (unattemptedPool.length >= remainingNeeded) {
+      pickedStatic.push(...weightedPick(unattemptedPool, remainingNeeded, weights, new Set()));
+    } else {
+      // Take all remaining unattempted first, then fill with least-recently-attempted
+      pickedStatic.push(...unattemptedPool);
+      for (const q of unattemptedPool) usedIds.add(q.id);
+      const stillNeeded = staticCount - pickedStatic.length;
+      if (stillNeeded > 0) {
+        const olderPool = pool
+          .filter((q) => !usedIds.has(q.id))
+          .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0))
+          .slice(0, Math.max(stillNeeded * 3, 12));
+        pickedStatic.push(...weightedPick(olderPool, stillNeeded, weights, new Set()));
+      }
+    }
+  }
 
   // Interleave gently so random calculation problems don't cluster at the very end
-  const staticItems = picked.map((q) => ({ section: 'q1' as const, id: q.id }));
+  const staticItems = pickedStatic.map((q) => ({ section: 'q1' as const, id: q.id }));
   const combined = [...staticItems, ...dynamicPicked];
   for (let i = combined.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

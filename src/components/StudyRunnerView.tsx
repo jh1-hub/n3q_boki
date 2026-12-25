@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Volume2,
+  VolumeX,
   XCircle,
 } from 'lucide-react';
 import { CARD_MAP } from '../data/cardCatalog';
@@ -28,6 +30,7 @@ import {
   gradeJournalQuestion,
   gradeTableUnit,
 } from '../utils/scoring';
+import { playCorrectSound, playWrongSound } from '../utils/sound';
 import { getDifficultyLabel, getSectionLabel } from '../utils/studyEngine';
 import { CardGachaOverlay } from './CardGachaOverlay';
 import { JournalEditor } from './JournalEditor';
@@ -58,6 +61,8 @@ interface Props {
   cardCollection: Record<string, CardOwnedRecord>;
   questionFontSize: QuestionFontSize;
   onChangeFontSize: (size: QuestionFontSize) => void;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
   onRecordAttempt: (attempt: AttemptRecord) => void;
   onAwardCard: (cardId: string) => void;
   onOpenCards?: () => void;
@@ -73,6 +78,8 @@ export const StudyRunnerView: React.FC<Props> = ({
   cardCollection,
   questionFontSize,
   onChangeFontSize,
+  soundEnabled = true,
+  onToggleSound,
   onRecordAttempt,
   onAwardCard,
   onOpenCards,
@@ -144,6 +151,8 @@ export const StudyRunnerView: React.FC<Props> = ({
         correctCount={correctCount}
         totalQuestions={results.length || session.queue.length}
         cardCollection={cardCollection}
+        soundEnabled={soundEnabled}
+        onToggleSound={onToggleSound}
         onAcceptCard={(cardId) => {
           onAwardCard(cardId);
           setAwardedCardId(cardId);
@@ -472,6 +481,8 @@ export const StudyRunnerView: React.FC<Props> = ({
         { id: currentJournal.id, isCorrect: res.isCorrect, earned: res.earnedPoints, max: res.maxPoints },
       ];
       setResults(nextResults);
+      if (res.isCorrect) playCorrectSound(soundEnabled);
+      else playWrongSound(soundEnabled);
     } else if (currentTable && tAns) {
       const res = gradeTableUnit(currentTable, tAns);
       onRecordAttempt({
@@ -491,6 +502,8 @@ export const StudyRunnerView: React.FC<Props> = ({
         { id: currentTable.id, isCorrect: res.isCorrect, earned: res.earnedPoints, max: res.maxPoints },
       ];
       setResults(nextResults);
+      if (res.isCorrect) playCorrectSound(soundEnabled);
+      else playWrongSound(soundEnabled);
     }
     const nextGradedMap = { ...gradedMap, [key]: true };
     setGradedMap(nextGradedMap);
@@ -534,7 +547,18 @@ export const StudyRunnerView: React.FC<Props> = ({
           <span>{session.mode === 'today' ? '保存して終了' : '終了する'}</span>
         </button>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-label={soundEnabled ? '効果音をオフにする' : '効果音をオンにする'}
+              title={soundEnabled ? '効果音ON' : '効果音OFF'}
+              className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+            </button>
+          )}
           <div
             className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5"
             role="group"
@@ -590,7 +614,15 @@ export const StudyRunnerView: React.FC<Props> = ({
             {getDifficultyLabel(currentMeta.difficulty)}
           </p>
           {currentTable && (
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            <h2
+              className={`font-bold text-slate-900 ${
+                questionFontSize === 'sm'
+                  ? 'text-sm sm:text-base'
+                  : questionFontSize === 'lg'
+                  ? 'text-lg sm:text-xl'
+                  : 'text-base sm:text-lg'
+              }`}
+            >
               {currentTable.title}
             </h2>
           )}
@@ -624,6 +656,7 @@ export const StudyRunnerView: React.FC<Props> = ({
             onChange={(next) => setTableAnswers((p) => ({ ...p, [key]: next }))}
             mode="study"
             graded={isGraded}
+            fontSize={questionFontSize}
             blankResults={tResult?.blankResults}
             onFocusAmount={onFocusAmount}
             onOpenCalc={onOpenCalc}

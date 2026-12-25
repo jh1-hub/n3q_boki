@@ -371,6 +371,23 @@ export const HistoryView: React.FC<Props> = ({
 
         <label className="flex items-center justify-between gap-4 py-2 border-b border-slate-100 cursor-pointer">
           <div>
+            <p className="text-sm font-medium text-slate-900">効果音・バイブレーション</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              正解・不正解・カード獲得・電卓転記時に軽い音と振動を鳴らします。
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.soundEnabled ?? true}
+            onChange={(e) =>
+              onUpdateSettings({ ...settings, soundEnabled: e.target.checked })
+            }
+            className="h-5 w-5 rounded border-slate-300 text-blue-700 focus:ring-blue-600 shrink-0"
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-4 py-2 border-b border-slate-100 cursor-pointer">
+          <div>
             <p className="text-sm font-medium text-slate-900">模試中は内蔵電卓を隠す</p>
             <p className="text-xs text-slate-500 mt-0.5">
               本番同様に実物の電卓を使って解く練習ができます。

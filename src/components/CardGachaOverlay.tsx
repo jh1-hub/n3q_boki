@@ -1,13 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, Sparkles } from 'lucide-react';
+import { RefreshCw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { drawRandomCard, hasDerivedRelation } from '../data/cardCatalog';
 import type { CardDefinition, CardOwnedRecord } from '../types';
+import {
+  playCardRevealSound,
+  playPackOpenSound,
+  playRerollSound,
+} from '../utils/sound';
 import { BokiCard } from './BokiCard';
 
 interface Props {
   correctCount: number;
   totalQuestions: number;
   cardCollection: Record<string, CardOwnedRecord>;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
   onAcceptCard: (cardId: string) => void;
 }
 
@@ -26,6 +33,8 @@ export const CardGachaOverlay: React.FC<Props> = ({
   correctCount,
   totalQuestions,
   cardCollection,
+  soundEnabled = true,
+  onToggleSound,
   onAcceptCard,
 }) => {
   const [drawnCard, setDrawnCard] = useState<CardDefinition>(() => drawRandomCard());
@@ -49,20 +58,25 @@ export const CardGachaOverlay: React.FC<Props> = ({
 
   const triggerOpenSequence = () => {
     setPhase('opening');
+    playPackOpenSound(soundEnabled);
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       setPhase('revealed');
       setRevealNonce((n) => n + 1);
+      playCardRevealSound(soundEnabled, !isDuplicate);
     }, 390);
   };
 
   const handleReroll = () => {
     if (!canReroll) return;
     const nextCard = drawRandomCard(drawnCard.id);
+    const nextIsNew = !((cardCollection[nextCard.id]?.count ?? 0) > 0);
     setDrawnCard(nextCard);
     setHasRerolled(true);
     setPhase('revealed');
     setRevealNonce((n) => n + 1);
+    playRerollSound(soundEnabled);
+    window.setTimeout(() => playCardRevealSound(soundEnabled, nextIsNew), 120);
   };
 
   const handleAccept = () => {
@@ -88,6 +102,18 @@ export const CardGachaOverlay: React.FC<Props> = ({
             background: `radial-gradient(circle at 50% 48%, rgba(255,255,255,0.92) 0%, ${auraColor}55 38%, transparent 72%)`,
           }}
         />
+      )}
+
+      {onToggleSound && (
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-label={soundEnabled ? '効果音をオフにする' : '効果音をオンにする'}
+          title={soundEnabled ? '効果音ON' : '効果音OFF'}
+          className="fixed top-4 right-4 z-30 inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-900/70 border border-white/20 text-slate-100 hover:bg-slate-800/90 transition-colors"
+        >
+          {soundEnabled ? <Volume2 className="w-4 h-4 text-amber-300" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
+        </button>
       )}
 
       <div className="relative z-20 w-full max-w-sm flex flex-col items-center gap-5 my-auto py-4">

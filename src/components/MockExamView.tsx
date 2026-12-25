@@ -457,10 +457,28 @@ export const MockExamActiveView: React.FC<{
           <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
             <div className="border-b border-slate-200 pb-3">
               <p className="text-xs text-slate-500">第2問（25点）</p>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+              <h2
+                className={`font-bold text-slate-900 mt-0.5 ${
+                  questionFontSize === 'sm'
+                    ? 'text-sm sm:text-base'
+                    : questionFontSize === 'lg'
+                    ? 'text-lg sm:text-xl'
+                    : 'text-base sm:text-lg'
+                }`}
+              >
                 {q2Unit.title}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-700 mt-1">{q2Unit.prompt}</p>
+              <p
+                className={`text-slate-700 mt-1 ${
+                  questionFontSize === 'sm'
+                    ? 'text-xs'
+                    : questionFontSize === 'lg'
+                    ? 'text-sm sm:text-base leading-relaxed'
+                    : 'text-xs sm:text-sm'
+                }`}
+              >
+                {q2Unit.prompt}
+              </p>
             </div>
 
             <TableUnitView
@@ -468,6 +486,7 @@ export const MockExamActiveView: React.FC<{
               answer={draft.q2Answer}
               onChange={(next) => onSaveDraft({ ...draft, q2Answer: next })}
               mode="exam"
+              fontSize={questionFontSize}
               onFocusAmount={onFocusAmount}
               onOpenCalc={onOpenCalc}
               showCalcButton={!hideCalc}
@@ -496,10 +515,28 @@ export const MockExamActiveView: React.FC<{
           <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
             <div className="border-b border-slate-200 pb-3">
               <p className="text-xs text-slate-500">第3問（30点）</p>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+              <h2
+                className={`font-bold text-slate-900 mt-0.5 ${
+                  questionFontSize === 'sm'
+                    ? 'text-sm sm:text-base'
+                    : questionFontSize === 'lg'
+                    ? 'text-lg sm:text-xl'
+                    : 'text-base sm:text-lg'
+                }`}
+              >
                 {q3Unit.title}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-700 mt-1">{q3Unit.prompt}</p>
+              <p
+                className={`text-slate-700 mt-1 ${
+                  questionFontSize === 'sm'
+                    ? 'text-xs'
+                    : questionFontSize === 'lg'
+                    ? 'text-sm sm:text-base leading-relaxed'
+                    : 'text-xs sm:text-sm'
+                }`}
+              >
+                {q3Unit.prompt}
+              </p>
             </div>
 
             <TableUnitView
@@ -507,6 +544,7 @@ export const MockExamActiveView: React.FC<{
               answer={draft.q3Answer}
               onChange={(next) => onSaveDraft({ ...draft, q3Answer: next })}
               mode="exam"
+              fontSize={questionFontSize}
               onFocusAmount={onFocusAmount}
               onOpenCalc={onOpenCalc}
               showCalcButton={!hideCalc}

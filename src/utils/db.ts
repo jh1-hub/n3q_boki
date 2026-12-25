@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hideCalcInExam: false,
   lastBackupAt: null,
   questionFontSize: 'md',
+  soundEnabled: true,
 };
 
 export interface MockExamDraft {
@@ -389,6 +390,10 @@ export function validateAndParseBackup(
           incomingSettings.questionFontSize === 'lg'
             ? incomingSettings.questionFontSize
             : 'md',
+        soundEnabled:
+          typeof incomingSettings.soundEnabled === 'boolean'
+            ? incomingSettings.soundEnabled
+            : true,
       },
       cardCollection: validCardCollection,
     },

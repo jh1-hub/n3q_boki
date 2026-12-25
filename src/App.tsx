@@ -52,6 +52,7 @@ import {
 import { emptyTableAnswer } from './utils/scoring';
 import {
   buildDailyFiveJournalQueue,
+  buildTargetedFiveQueue,
   computeNextReviewItem,
   getLocalDateKey,
 } from './utils/studyEngine';
@@ -132,6 +133,14 @@ export default function App() {
   const handleChangeFontSize = useCallback((size: QuestionFontSize) => {
     setSettings((prev) => {
       const next = { ...prev, questionFontSize: size };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setSettings((prev) => {
+      const next = { ...prev, soundEnabled: !(prev.soundEnabled ?? true) };
       saveSettings(next).catch(() => {});
       return next;
     });
@@ -240,6 +249,19 @@ export default function App() {
     []
   );
 
+  const handleStartTargetedFive = useCallback(() => {
+    const targeted = buildTargetedFiveQueue(attempts, reviewQueue);
+    if (targeted.queue.length === 0) return;
+    setStudySession({
+      sessionKey: `targeted-${Date.now()}`,
+      title: targeted.title,
+      mode: 'topic',
+      queue: targeted.queue,
+    });
+    setView('study');
+    window.scrollTo({ top: 0 });
+  }, [attempts, reviewQueue]);
+
   const handleStartMockExam = useCallback((set: MockExamSet, kind: 'fixed' | 'random') => {
     const q2Unit = Q2_FULL_SETS.find((u) => u.id === set.q2Id)!;
     const q3Unit = Q3_FULL_SETS.find((u) => u.id === set.q3Id)!;
@@ -345,6 +367,7 @@ export default function App() {
             pasteLabel={calcTargetLabel ?? undefined}
             onPaste={handlePasteFromCalc}
             hasFooterNav={false}
+            soundEnabled={settings.soundEnabled ?? true}
           />
         )}
         <OfflineIndicator />
@@ -373,6 +396,7 @@ export default function App() {
             dailyDraft={dailyDraft}
             onStartDaily={handleStartDaily}
             onStartNewDaily={handleStartNewDaily}
+            onStartTargetedFive={handleStartTargetedFive}
             onStartReview={handleStartReview}
             onResumeExam={() => setView('mock-exam')}
             onOpenCards={() => navigate('cards')}
@@ -398,6 +422,8 @@ export default function App() {
             cardCollection={cardCollection}
             questionFontSize={settings.questionFontSize ?? 'md'}
             onChangeFontSize={handleChangeFontSize}
+            soundEnabled={settings.soundEnabled ?? true}
+            onToggleSound={handleToggleSound}
             onRecordAttempt={handleRecordAttempt}
             onAwardCard={handleAwardCard}
             onOpenCards={() => navigate('cards')}
@@ -505,6 +531,7 @@ export default function App() {
         pasteLabel={calcTargetLabel ?? undefined}
         onPaste={handlePasteFromCalc}
         hasFooterNav={true}
+        soundEnabled={settings.soundEnabled ?? true}
       />
       <OfflineIndicator />
     </div>

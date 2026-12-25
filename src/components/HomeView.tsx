@@ -7,6 +7,7 @@ import {
   Clock,
   Layers,
   RotateCcw,
+  Target,
 } from 'lucide-react';
 import { CARD_CATALOG, CARD_CATEGORIES } from '../data/cardCatalog';
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
@@ -19,7 +20,12 @@ import type {
   ReviewItem,
 } from '../types';
 import type { DailyJournalDraft } from '../utils/db';
-import { computeSectionAccuracy, getLocalDateKey } from '../utils/studyEngine';
+import {
+  computeLearningStreak,
+  computeSectionAccuracy,
+  computeWeakestQ1Topic,
+  getLocalDateKey,
+} from '../utils/studyEngine';
 import { PWAInstallButton } from './PWAControls';
 
 interface Props {
@@ -31,6 +37,7 @@ interface Props {
   dailyDraft: DailyJournalDraft | null;
   onStartDaily: () => void;
   onStartNewDaily: (excludeIds?: string[]) => void;
+  onStartTargetedFive: () => void;
   onStartReview: () => void;
   onResumeExam: () => void;
   onOpenCards: () => void;
@@ -46,6 +53,7 @@ export const HomeView: React.FC<Props> = ({
   dailyDraft,
   onStartDaily,
   onStartNewDaily,
+  onStartTargetedFive,
   onStartReview,
   onResumeExam,
   onOpenCards,
@@ -57,6 +65,8 @@ export const HomeView: React.FC<Props> = ({
   const q2Acc = computeSectionAccuracy(attempts, 'q2', 10);
   const q3Acc = computeSectionAccuracy(attempts, 'q3', 10);
   const latestExam = mockExams[0];
+  const streak = computeLearningStreak(attempts, now);
+  const weakTopic = computeWeakestQ1Topic(attempts);
 
   const todayCount = attempts.filter((a) => {
     const d = new Date(a.timestamp);
@@ -100,11 +110,20 @@ export const HomeView: React.FC<Props> = ({
             >
               📒
             </span>
-            <span className="font-mono tabular-nums text-[11px] sm:text-xs font-bold text-teal-50/95 shrink-0 pt-0.5">
-              {dailyDraft
-                ? `${dailyDoneCount}/${dailyTotalCount}`
-                : `今日 ${todayCount}題`}
-            </span>
+            <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5 text-right">
+              <span className="font-mono tabular-nums text-[11px] sm:text-xs font-bold text-teal-50/95">
+                {dailyDraft
+                  ? `${dailyDoneCount}/${dailyTotalCount}`
+                  : streak.dailyClearedToday
+                  ? '本日クリア ✓'
+                  : `今日 ${todayCount}題`}
+              </span>
+              {streak.streakDays > 0 && (
+                <span className="font-mono tabular-nums text-[10px] sm:text-[11px] font-bold text-amber-200 leading-none">
+                  🔥 {streak.streakDays}日連続
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2 mt-4">
@@ -115,6 +134,8 @@ export const HomeView: React.FC<Props> = ({
               <p className="text-[11px] sm:text-xs text-teal-50/85 mt-0.5 leading-snug">
                 {dailyDraft
                   ? '途中から再開できます'
+                  : streak.dailyClearedToday
+                  ? 'もう1セット挑戦できます'
                   : '3問正解でカード獲得'}
               </p>
             </div>
@@ -124,7 +145,11 @@ export const HomeView: React.FC<Props> = ({
               aria-hidden="true"
             >
               {Array.from({ length: dailyTotalCount }).map((_, idx) => {
-                const filled = dailyDraft ? idx < dailyDoneCount : false;
+                const filled = dailyDraft
+                  ? idx < dailyDoneCount
+                  : streak.dailyClearedToday
+                  ? true
+                  : false;
                 return (
                   <div
                     key={idx}
@@ -191,6 +216,49 @@ export const HomeView: React.FC<Props> = ({
           </div>
         </button>
       </section>
+
+      {/* Quick launcher: Weakest topic 5 (or unattempted 5) */}
+      <button
+        type="button"
+        onClick={onStartTargetedFive}
+        className={`w-full text-left rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 transition-colors active:scale-[0.995] ${
+          weakTopic
+            ? 'bg-amber-50 border-amber-200 hover:border-amber-400 text-amber-950'
+            : 'bg-white border-slate-200 hover:border-teal-400 text-slate-900'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              weakTopic ? 'bg-amber-200/70 text-amber-900' : 'bg-teal-50 text-[#0F766E]'
+            }`}
+          >
+            <Target className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold truncate">
+              {weakTopic ? `苦手分野5題：${weakTopic.topic}` : '未出題の仕訳5題'}
+            </p>
+            <p
+              className={`text-[11px] truncate ${
+                weakTopic ? 'text-amber-800' : 'text-slate-500'
+              }`}
+            >
+              {weakTopic
+                ? `正答率 ${weakTopic.rate}%（誤答 ${weakTopic.wrong}回）を集中練習`
+                : 'まだ解いていない仕訳問題から5題を厳選'}
+            </p>
+          </div>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 ${
+            weakTopic ? 'text-amber-900' : 'text-[#0F766E]'
+          }`}
+        >
+          <span>挑戦</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </span>
+      </button>
 
       {/* Resume strip for in-progress daily 5 journal questions */}
       {dailyDraft && (
