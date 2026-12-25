@@ -8,6 +8,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { CalculatorOverlay, INITIAL_CALC_STATE } from './components/CalculatorOverlay';
+import { CardCollectionView } from './components/CardCollectionView';
 import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
 import {
@@ -26,6 +27,7 @@ import type {
   AttemptRecord,
   BackupPayload,
   CalcState,
+  CardOwnedRecord,
   MockExamRecord,
   MockExamSet,
   ReviewItem,
@@ -39,6 +41,7 @@ import {
   type MockExamDraft,
   restoreFromBackup,
   saveAttempt,
+  saveCardCollection,
   saveDailyDraft,
   saveExamDraft,
   saveMockExam,
@@ -62,6 +65,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [examDraft, setExamDraft] = useState<MockExamDraft | null>(null);
   const [dailyDraft, setDailyDraft] = useState<DailyJournalDraft | null>(null);
+  const [cardCollection, setCardCollection] = useState<Record<string, CardOwnedRecord>>({});
 
   const [studySession, setStudySession] = useState<StudySession | null>(null);
   const [examResult, setExamResult] = useState<ExamFinishPayload | null>(null);
@@ -82,6 +86,7 @@ export default function App() {
       setSettings(data.settings);
       setExamDraft(data.examDraft);
       setDailyDraft(data.dailyDraft);
+      setCardCollection(data.cardCollection);
       setHydrated(true);
     });
     return () => {
@@ -126,6 +131,30 @@ export default function App() {
   const handleSaveDailyDraft = useCallback((next: DailyJournalDraft | null) => {
     setDailyDraft(next);
     saveDailyDraft(next).catch(() => {});
+  }, []);
+
+  const handleAwardCard = useCallback((cardId: string) => {
+    const now = Date.now();
+    setCardCollection((prev) => {
+      const existing = prev[cardId];
+      const next: Record<string, CardOwnedRecord> = {
+        ...prev,
+        [cardId]: existing
+          ? {
+              ...existing,
+              count: existing.count + 1,
+              lastObtainedAt: now,
+            }
+          : {
+              cardId,
+              count: 1,
+              firstObtainedAt: now,
+              lastObtainedAt: now,
+            },
+      };
+      saveCardCollection(next).catch(() => {});
+      return next;
+    });
   }, []);
 
   const handleStartNewDaily = useCallback(
@@ -248,6 +277,9 @@ export default function App() {
     setReviewQueue(payload.reviewQueue);
     setMockExams(payload.mockExams);
     setSettings(payload.settings);
+    if (payload.cardCollection) {
+      setCardCollection(payload.cardCollection);
+    }
   }, []);
 
   const handleResetAll = useCallback(async () => {
@@ -258,6 +290,7 @@ export default function App() {
     setSettings(DEFAULT_SETTINGS);
     setExamDraft(null);
     setDailyDraft(null);
+    setCardCollection({});
   }, []);
 
   const navigate = (next: AppView) => {
@@ -309,7 +342,7 @@ export default function App() {
   }
 
   const navActive = (tab: 'home' | 'topics' | 'mock-select' | 'history') => {
-    if (tab === 'home') return view === 'home';
+    if (tab === 'home') return view === 'home' || view === 'cards';
     if (tab === 'topics') return view === 'topics' || view === 'study';
     if (tab === 'mock-select') return view === 'mock-select' || view === 'mock-result';
     return view === 'history';
@@ -324,13 +357,22 @@ export default function App() {
             attempts={attempts}
             reviewQueue={reviewQueue}
             mockExams={mockExams}
+            cardCollection={cardCollection}
             hasExamDraft={examDraft !== null}
             dailyDraft={dailyDraft}
             onStartDaily={handleStartDaily}
             onStartNewDaily={handleStartNewDaily}
             onStartReview={handleStartReview}
             onResumeExam={() => setView('mock-exam')}
+            onOpenCards={() => navigate('cards')}
             onNavigate={navigate}
+          />
+        )}
+
+        {view === 'cards' && (
+          <CardCollectionView
+            cardCollection={cardCollection}
+            onBack={() => navigate('home')}
           />
         )}
 
@@ -342,7 +384,10 @@ export default function App() {
           <StudyRunnerView
             key={studySession.sessionKey}
             session={studySession}
+            cardCollection={cardCollection}
             onRecordAttempt={handleRecordAttempt}
+            onAwardCard={handleAwardCard}
+            onOpenCards={() => navigate('cards')}
             onSaveDailyDraft={handleSaveDailyDraft}
             onStartNewDaily={handleStartNewDaily}
             onExit={() => navigate('home')}
@@ -375,6 +420,7 @@ export default function App() {
             reviewQueue={reviewQueue}
             mockExams={mockExams}
             settings={settings}
+            cardCollection={cardCollection}
             onUpdateSettings={handleUpdateSettings}
             onStartReview={handleStartReview}
             onRestoreBackup={handleRestoreBackup}

@@ -11,6 +11,7 @@ import type {
   AppSettings,
   AttemptRecord,
   BackupPayload,
+  CardOwnedRecord,
   MockExamRecord,
   ReviewItem,
 } from '../types';
@@ -22,6 +23,7 @@ interface Props {
   reviewQueue: ReviewItem[];
   mockExams: MockExamRecord[];
   settings: AppSettings;
+  cardCollection: Record<string, CardOwnedRecord>;
   onUpdateSettings: (next: AppSettings) => void;
   onStartReview: () => void;
   onRestoreBackup: (payload: BackupPayload) => Promise<void>;
@@ -33,6 +35,7 @@ export const HistoryView: React.FC<Props> = ({
   reviewQueue,
   mockExams,
   settings,
+  cardCollection,
   onUpdateSettings,
   onStartReview,
   onRestoreBackup,
@@ -51,7 +54,13 @@ export const HistoryView: React.FC<Props> = ({
     .sort((a, b) => a.nextReviewAt - b.nextReviewAt);
 
   const handleExport = () => {
-    const payload = buildBackupPayload({ attempts, reviewQueue, mockExams, settings });
+    const payload = buildBackupPayload({
+      attempts,
+      reviewQueue,
+      mockExams,
+      settings,
+      cardCollection,
+    });
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

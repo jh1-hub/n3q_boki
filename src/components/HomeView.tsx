@@ -8,9 +8,16 @@ import {
   Layers,
   RotateCcw,
 } from 'lucide-react';
+import { CARD_CATALOG, CARD_CATEGORIES } from '../data/cardCatalog';
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
 import { FIXED_MOCK_EXAMS } from '../data/mockExams';
-import type { AppView, AttemptRecord, MockExamRecord, ReviewItem } from '../types';
+import type {
+  AppView,
+  AttemptRecord,
+  CardOwnedRecord,
+  MockExamRecord,
+  ReviewItem,
+} from '../types';
 import type { DailyJournalDraft } from '../utils/db';
 import { computeSectionAccuracy, getLocalDateKey } from '../utils/studyEngine';
 import { PWAInstallButton } from './PWAControls';
@@ -19,12 +26,14 @@ interface Props {
   attempts: AttemptRecord[];
   reviewQueue: ReviewItem[];
   mockExams: MockExamRecord[];
+  cardCollection: Record<string, CardOwnedRecord>;
   hasExamDraft: boolean;
   dailyDraft: DailyJournalDraft | null;
   onStartDaily: () => void;
   onStartNewDaily: (excludeIds?: string[]) => void;
   onStartReview: () => void;
   onResumeExam: () => void;
+  onOpenCards: () => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -32,12 +41,14 @@ export const HomeView: React.FC<Props> = ({
   attempts,
   reviewQueue,
   mockExams,
+  cardCollection,
   hasExamDraft,
   dailyDraft,
   onStartDaily,
   onStartNewDaily,
   onStartReview,
   onResumeExam,
+  onOpenCards,
   onNavigate,
 }) => {
   const now = Date.now();
@@ -60,6 +71,17 @@ export const HomeView: React.FC<Props> = ({
   const dailyDoneCount = dailyDraft ? dailyDraft.results.length : 0;
   const dailyTotalCount = dailyDraft ? dailyDraft.queue.length : 5;
   const isDailyToday = dailyDraft ? dailyDraft.dateKey === getLocalDateKey() : true;
+
+  const totalCards = CARD_CATALOG.length;
+  const ownedCardsCount = CARD_CATALOG.filter(
+    (c) => (cardCollection[c.id]?.count ?? 0) > 0
+  ).length;
+  const cardPct = totalCards > 0 ? Math.round((ownedCardsCount / totalCards) * 100) : 0;
+  const cardCategoryStats = CARD_CATEGORIES.map((cat) => {
+    const cardsInCat = CARD_CATALOG.filter((c) => c.category === cat.key);
+    const owned = cardsInCat.filter((c) => (cardCollection[c.id]?.count ?? 0) > 0).length;
+    return { ...cat, owned, total: cardsInCat.length };
+  });
 
   return (
     <div className="space-y-6 lg:space-y-8 fade-in-fast">
@@ -121,6 +143,59 @@ export const HomeView: React.FC<Props> = ({
           </button>
         </div>
       )}
+
+      {/* Card Collection summary directly underneath 今日の仕訳5題 */}
+      <button
+        type="button"
+        onClick={onOpenCards}
+        className="w-full text-left rounded-2xl border border-slate-200 bg-white p-4 hover:border-[#0F766E]/60 active:scale-[0.99] transition-all space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-base leading-none" aria-hidden="true">
+              🃏
+            </span>
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
+              Card Collection
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#0F766E]">
+              {ownedCardsCount}/{totalCards}枚
+            </span>
+            <ArrowRight className="w-4 h-4 text-slate-400" />
+          </div>
+        </div>
+
+        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#0F766E] transition-all"
+            style={{ width: `${cardPct}%` }}
+          />
+        </div>
+
+        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
+          {cardCategoryStats.map((cat) => (
+            <div
+              key={cat.key}
+              className="rounded-lg bg-slate-50 border border-slate-200/70 px-2 py-1.5"
+            >
+              <div className="flex items-center gap-1">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: cat.color }}
+                />
+                <span className="text-[10px] sm:text-[11px] font-medium text-slate-700 truncate">
+                  {cat.shortLabel}
+                </span>
+              </div>
+              <div className="font-mono tabular-nums text-[11px] font-semibold text-slate-900 pl-3 mt-0.5">
+                {cat.owned}/{cat.total}
+              </div>
+            </div>
+          ))}
+        </div>
+      </button>
 
       {/* 4 Core Entry Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

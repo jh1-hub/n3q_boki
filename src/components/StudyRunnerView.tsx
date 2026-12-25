@@ -7,10 +7,12 @@ import {
   ChevronUp,
   XCircle,
 } from 'lucide-react';
+import { CARD_MAP } from '../data/cardCatalog';
 import { resolveJournalQuestion } from '../data/journalQuestions';
 import { ALL_TABLE_UNITS } from '../data/tableUnits';
 import type {
   AttemptRecord,
+  CardOwnedRecord,
   JournalQuestion,
   JournalUserAnswer,
   SectionType,
@@ -26,6 +28,7 @@ import {
   gradeTableUnit,
 } from '../utils/scoring';
 import { getDifficultyLabel, getSectionLabel } from '../utils/studyEngine';
+import { CardGachaOverlay } from './CardGachaOverlay';
 import { JournalEditor } from './JournalEditor';
 import { TableUnitView } from './TableUnitView';
 
@@ -39,7 +42,10 @@ export interface StudySession {
 
 interface Props {
   session: StudySession;
+  cardCollection: Record<string, CardOwnedRecord>;
   onRecordAttempt: (attempt: AttemptRecord) => void;
+  onAwardCard: (cardId: string) => void;
+  onOpenCards?: () => void;
   onSaveDailyDraft?: (draft: DailyJournalDraft | null) => void;
   onStartNewDaily?: (excludeIds?: string[]) => void;
   onExit: () => void;
@@ -49,7 +55,10 @@ interface Props {
 
 export const StudyRunnerView: React.FC<Props> = ({
   session,
+  cardCollection,
   onRecordAttempt,
+  onAwardCard,
+  onOpenCards,
   onSaveDailyDraft,
   onStartNewDaily,
   onExit,
@@ -69,6 +78,8 @@ export const StudyRunnerView: React.FC<Props> = ({
     () => draft?.gradedMap ?? {}
   );
   const [showDetail, setShowDetail] = useState(false);
+  const [showGacha, setShowGacha] = useState(false);
+  const [awardedCardId, setAwardedCardId] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const [expandedReviewMap, setExpandedReviewMap] = useState<Record<string, boolean>>({});
   const [results, setResults] = useState<
@@ -109,10 +120,28 @@ export const StudyRunnerView: React.FC<Props> = ({
     [item]
   );
 
+  if (showGacha) {
+    const correctCount = results.filter((r) => r.isCorrect).length;
+    return (
+      <CardGachaOverlay
+        correctCount={correctCount}
+        totalQuestions={results.length || session.queue.length}
+        cardCollection={cardCollection}
+        onAcceptCard={(cardId) => {
+          onAwardCard(cardId);
+          setAwardedCardId(cardId);
+          setShowGacha(false);
+          setFinished(true);
+        }}
+      />
+    );
+  }
+
   if (finished || !item) {
     const correctCount = results.filter((r) => r.isCorrect).length;
     const rate = results.length > 0 ? Math.round((correctCount / results.length) * 100) : 0;
     const finishedIds = session.queue.map((q) => q.id);
+    const awardedCard = awardedCardId ? CARD_MAP[awardedCardId] : undefined;
 
     const formatSideLines = (lines: { account: string; amount: string | number }[]) => {
       const nonEmpty = lines.filter(
@@ -162,6 +191,31 @@ export const StudyRunnerView: React.FC<Props> = ({
               / {results.length} 正解（{rate}%）
             </span>
           </div>
+          {isDaily && awardedCard && onOpenCards && (
+            <button
+              type="button"
+              onClick={onOpenCards}
+              className="w-full rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-amber-100/70 transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-2xl leading-none shrink-0" aria-hidden="true">
+                  {awardedCard.emoji}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-amber-800">獲得したカード</p>
+                  <p className="text-sm font-bold text-slate-900 truncate">{awardedCard.name}</p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-amber-900 shrink-0">
+                コレクション →
+              </span>
+            </button>
+          )}
+          {isDaily && !awardedCard && correctCount < 3 && (
+            <p className="text-xs font-medium text-teal-800 bg-teal-50/80 border border-teal-200/70 rounded-xl px-3 py-2">
+              5問中3問以上正解すると、カードが1枚獲得できます。
+            </p>
+          )}
           <p className="text-xs text-slate-600 leading-relaxed">
             誤答した問題は自動で復習キュー（翌日再出題）に登録されました。下で各問題と解答を振り返れます。
           </p>
@@ -430,9 +484,14 @@ export const StudyRunnerView: React.FC<Props> = ({
   const handleNext = () => {
     setShowDetail(false);
     if (index + 1 >= session.queue.length) {
-      setFinished(true);
       if (session.mode === 'today' && onSaveDailyDraft) {
         onSaveDailyDraft(null);
+      }
+      const correctCount = results.filter((r) => r.isCorrect).length;
+      if (isDaily && correctCount >= 3 && !awardedCardId) {
+        setShowGacha(true);
+      } else {
+        setFinished(true);
       }
     } else {
       const nextIndex = index + 1;

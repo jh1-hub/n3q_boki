@@ -2,6 +2,7 @@ import type {
   AppSettings,
   AttemptRecord,
   BackupPayload,
+  CardOwnedRecord,
   JournalUserAnswer,
   MockExamRecord,
   ReviewItem,
@@ -149,15 +150,25 @@ export async function loadAllData(): Promise<{
   settings: AppSettings;
   examDraft: MockExamDraft | null;
   dailyDraft: DailyJournalDraft | null;
+  cardCollection: Record<string, CardOwnedRecord>;
 }> {
   try {
-    const [attempts, reviewQueue, mockExams, settings, examDraft, dailyDraft] = await Promise.all([
+    const [
+      attempts,
+      reviewQueue,
+      mockExams,
+      settings,
+      examDraft,
+      dailyDraft,
+      cardCollection,
+    ] = await Promise.all([
       txGetAll<AttemptRecord>(STORE_ATTEMPTS),
       txGetAll<ReviewItem>(STORE_REVIEW),
       txGetAll<MockExamRecord>(STORE_MOCK_EXAMS),
       txGetMeta<AppSettings>('settings'),
       txGetMeta<MockExamDraft>('examDraft'),
       txGetMeta<DailyJournalDraft>('dailyDraft'),
+      txGetMeta<Record<string, CardOwnedRecord>>('cardCollection'),
     ]);
     attempts.sort((a, b) => a.timestamp - b.timestamp);
     mockExams.sort((a, b) => b.completedAt - a.completedAt);
@@ -168,6 +179,7 @@ export async function loadAllData(): Promise<{
       settings: { ...DEFAULT_SETTINGS, ...(settings ?? {}) },
       examDraft,
       dailyDraft,
+      cardCollection: cardCollection ?? {},
     };
   } catch {
     return {
@@ -177,6 +189,7 @@ export async function loadAllData(): Promise<{
       settings: { ...DEFAULT_SETTINGS },
       examDraft: null,
       dailyDraft: null,
+      cardCollection: {},
     };
   }
 }
@@ -213,6 +226,12 @@ export async function saveDailyDraft(draft: DailyJournalDraft | null): Promise<v
   }
 }
 
+export async function saveCardCollection(
+  collection: Record<string, CardOwnedRecord>
+): Promise<void> {
+  await txPut(STORE_META, { key: 'cardCollection', value: collection });
+}
+
 export async function clearAllUserData(): Promise<void> {
   const db = await openDB();
   await new Promise<void>((resolve, reject) => {
@@ -240,6 +259,7 @@ export function buildBackupPayload(data: {
   reviewQueue: ReviewItem[];
   mockExams: MockExamRecord[];
   settings: AppSettings;
+  cardCollection?: Record<string, CardOwnedRecord>;
 }): BackupPayload {
   return {
     format: 'boki3-backup',
@@ -249,6 +269,7 @@ export function buildBackupPayload(data: {
     reviewQueue: data.reviewQueue,
     mockExams: data.mockExams,
     settings: { ...data.settings, lastBackupAt: Date.now() },
+    cardCollection: data.cardCollection ?? {},
   };
 }
 
@@ -330,6 +351,22 @@ export function validateAndParseBackup(
       ? (obj.settings as Partial<AppSettings>)
       : {};
 
+  const validCardCollection: Record<string, CardOwnedRecord> = {};
+  if (obj.cardCollection && typeof obj.cardCollection === 'object' && !Array.isArray(obj.cardCollection)) {
+    for (const [key, value] of Object.entries(obj.cardCollection as Record<string, unknown>)) {
+      if (
+        value &&
+        typeof value === 'object' &&
+        typeof (value as CardOwnedRecord).cardId === 'string' &&
+        typeof (value as CardOwnedRecord).count === 'number' &&
+        typeof (value as CardOwnedRecord).firstObtainedAt === 'number' &&
+        typeof (value as CardOwnedRecord).lastObtainedAt === 'number'
+      ) {
+        validCardCollection[key] = value as CardOwnedRecord;
+      }
+    }
+  }
+
   return {
     ok: true,
     payload: {
@@ -346,6 +383,7 @@ export function validateAndParseBackup(
             ? incomingSettings.lastBackupAt
             : null,
       },
+      cardCollection: validCardCollection,
     },
   };
 }
@@ -370,6 +408,9 @@ export async function restoreFromBackup(payload: BackupPayload): Promise<void> {
     for (const r of payload.reviewQueue) rStore.put(r);
     for (const m of payload.mockExams) mStore.put(m);
     metaStore.put({ key: 'settings', value: payload.settings });
+    if (payload.cardCollection) {
+      metaStore.put({ key: 'cardCollection', value: payload.cardCollection });
+    }
 
     tx.oncomplete = () => {
       db.close();

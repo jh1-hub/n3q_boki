@@ -136,6 +136,38 @@ export interface AppSettings {
   lastBackupAt: number | null;
 }
 
+export type CardCategory =
+  | 'asset'
+  | 'liability'
+  | 'equity'
+  | 'revenue'
+  | 'expense'
+  | 'other'
+  | 'book'
+  | 'closing'
+  | 'voucher';
+
+export interface CardDefinition {
+  id: string;
+  category: CardCategory;
+  categoryLabel: string;
+  name: string;
+  emoji: string;
+  description: string;
+  flavor: string;
+  color: string;
+  emojiBg: string;
+  aliases?: string[];
+  derivedNames?: string[];
+}
+
+export interface CardOwnedRecord {
+  cardId: string;
+  count: number;
+  firstObtainedAt: number;
+  lastObtainedAt: number;
+}
+
 export interface BackupPayload {
   format: 'boki3-backup';
   schemaVersion: 1;
@@ -144,6 +176,7 @@ export interface BackupPayload {
   reviewQueue: ReviewItem[];
   mockExams: MockExamRecord[];
   settings: AppSettings;
+  cardCollection?: Record<string, CardOwnedRecord>;
 }
 
 export type CalcSizeMode = 'mini' | 'normal' | 'large';
@@ -167,6 +200,7 @@ export type AppView =
   | 'mock-select'
   | 'mock-exam'
   | 'mock-result'
-  | 'history';
+  | 'history'
+  | 'cards';
 
 export type CalcTargetSetter = (value: string) => void;
