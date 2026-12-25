@@ -17,6 +17,7 @@ export const ACCOUNT_GROUPS: AccountGroup[] = [
       '売掛金',
       'クレジット売掛金',
       '繰越商品',
+      '商品',
       '前払金',
       '立替金',
       '未収入金',
@@ -103,6 +104,7 @@ export const ACCOUNT_GROUPS: AccountGroup[] = [
     group: '費用',
     accounts: [
       '仕入',
+      '売上原価',
       '給料',
       '法定福利費',
       '広告宣伝費',

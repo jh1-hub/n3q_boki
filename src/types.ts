@@ -131,9 +131,12 @@ export interface MockExamRecord {
   q3Id: string;
 }
 
+export type QuestionFontSize = 'sm' | 'md' | 'lg';
+
 export interface AppSettings {
   hideCalcInExam: boolean;
   lastBackupAt: number | null;
+  questionFontSize?: QuestionFontSize;
 }
 
 export type CardCategory =

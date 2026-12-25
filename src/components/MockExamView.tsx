@@ -19,6 +19,7 @@ import type {
   JournalUserAnswer,
   MockExamRecord,
   MockExamSet,
+  QuestionFontSize,
   TableUserAnswer,
 } from '../types';
 import type { MockExamDraft } from '../utils/db';
@@ -145,11 +146,22 @@ export interface ExamFinishPayload {
 export const MockExamActiveView: React.FC<{
   draft: MockExamDraft;
   hideCalc: boolean;
+  questionFontSize: QuestionFontSize;
+  onChangeFontSize: (size: QuestionFontSize) => void;
   onSaveDraft: (next: MockExamDraft) => void;
   onFinish: (payload: ExamFinishPayload) => void;
   onFocusAmount: (label: string, setter: (value: string) => void) => void;
   onOpenCalc: () => void;
-}> = ({ draft, hideCalc, onSaveDraft, onFinish, onFocusAmount, onOpenCalc }) => {
+}> = ({
+  draft,
+  hideCalc,
+  questionFontSize,
+  onChangeFontSize,
+  onSaveDraft,
+  onFinish,
+  onFocusAmount,
+  onOpenCalc,
+}) => {
   const [sectionTab, setSectionTab] = useState<'q1' | 'q2' | 'q3' | 'overview'>('q1');
   const [q1Idx, setQ1Idx] = useState(0);
   const [showConfirmFinish, setShowConfirmFinish] = useState(false);
@@ -269,28 +281,58 @@ export const MockExamActiveView: React.FC<{
         </div>
       </header>
 
-      {/* Section tabs bar */}
+      {/* Section tabs bar with font-size switcher */}
       <nav className="bg-white border-b border-slate-300 px-3 sm:px-6">
-        <div className="max-w-6xl mx-auto flex items-center gap-1 overflow-x-auto">
-          {[
-            { id: 'q1' as const, label: `第1問 (${q1AnsweredCount}/${q1List.length})` },
-            { id: 'q2' as const, label: `第2問 (${q2AnsweredCount}/${q2Unit.blanks.length})` },
-            { id: 'q3' as const, label: `第3問 (${q3AnsweredCount}/${q3Unit.blanks.length})` },
-            { id: 'overview' as const, label: '解答状況確認' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSectionTab(tab.id)}
-              className={`px-3.5 min-h-[44px] text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                sectionTab === tab.id
-                  ? 'border-[#1E3A8A] text-[#1E3A8A] bg-blue-50/40'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 overflow-x-auto">
+          <div className="flex items-center gap-1">
+            {[
+              { id: 'q1' as const, label: `第1問 (${q1AnsweredCount}/${q1List.length})` },
+              { id: 'q2' as const, label: `第2問 (${q2AnsweredCount}/${q2Unit.blanks.length})` },
+              { id: 'q3' as const, label: `第3問 (${q3AnsweredCount}/${q3Unit.blanks.length})` },
+              { id: 'overview' as const, label: '解答状況確認' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSectionTab(tab.id)}
+                className={`px-3 min-h-[44px] text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  sectionTab === tab.id
+                    ? 'border-[#1E3A8A] text-[#1E3A8A] bg-blue-50/40'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 shrink-0"
+            role="group"
+            aria-label="文字サイズ切替"
+          >
+            {(
+              [
+                { value: 'sm', label: '小' },
+                { value: 'md', label: '標準' },
+                { value: 'lg', label: '大' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onChangeFontSize(opt.value)}
+                aria-pressed={questionFontSize === opt.value}
+                className={`min-h-[28px] px-2 rounded text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  questionFontSize === opt.value
+                    ? 'bg-[#1E3A8A] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </nav>
 
@@ -337,7 +379,15 @@ export const MockExamActiveView: React.FC<{
                   <p className="text-xs text-slate-500">
                     第1問 問{q1Idx + 1} / {q1List.length}（3点）
                   </p>
-                  <p className="text-sm sm:text-base text-slate-900 mt-1.5 leading-relaxed">
+                  <p
+                    className={`text-slate-900 mt-1.5 leading-relaxed ${
+                      questionFontSize === 'sm'
+                        ? 'text-xs sm:text-[13px]'
+                        : questionFontSize === 'lg'
+                        ? 'text-[16px] sm:text-[19px] leading-[1.7]'
+                        : 'text-sm sm:text-base'
+                    }`}
+                  >
                     {activeQ1.prompt}
                   </p>
                 </div>
@@ -373,6 +423,7 @@ export const MockExamActiveView: React.FC<{
                   })
                 }
                 mode="exam"
+                fontSize={questionFontSize}
                 onFocusAmount={onFocusAmount}
                 onOpenCalc={onOpenCalc}
                 showCalcButton={!hideCalc}

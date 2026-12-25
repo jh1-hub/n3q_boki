@@ -30,6 +30,7 @@ import type {
   CardOwnedRecord,
   MockExamRecord,
   MockExamSet,
+  QuestionFontSize,
   ReviewItem,
   SectionType,
 } from './types';
@@ -126,6 +127,14 @@ export default function App() {
   const handleUpdateSettings = useCallback((next: AppSettings) => {
     setSettings(next);
     saveSettings(next).catch(() => {});
+  }, []);
+
+  const handleChangeFontSize = useCallback((size: QuestionFontSize) => {
+    setSettings((prev) => {
+      const next = { ...prev, questionFontSize: size };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
   }, []);
 
   const handleSaveDailyDraft = useCallback((next: DailyJournalDraft | null) => {
@@ -319,6 +328,8 @@ export default function App() {
         <MockExamActiveView
           draft={examDraft}
           hideCalc={settings.hideCalcInExam}
+          questionFontSize={settings.questionFontSize ?? 'md'}
+          onChangeFontSize={handleChangeFontSize}
           onSaveDraft={handleSaveDraft}
           onFinish={handleFinishMockExam}
           onFocusAmount={handleFocusAmount}
@@ -385,6 +396,8 @@ export default function App() {
             key={studySession.sessionKey}
             session={studySession}
             cardCollection={cardCollection}
+            questionFontSize={settings.questionFontSize ?? 'md'}
+            onChangeFontSize={handleChangeFontSize}
             onRecordAttempt={handleRecordAttempt}
             onAwardCard={handleAwardCard}
             onOpenCards={() => navigate('cards')}

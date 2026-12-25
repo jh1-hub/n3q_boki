@@ -15,6 +15,7 @@ import type {
   CardOwnedRecord,
   JournalQuestion,
   JournalUserAnswer,
+  QuestionFontSize,
   SectionType,
   TableUnit,
   TableUserAnswer,
@@ -40,9 +41,23 @@ export interface StudySession {
   initialDraft?: DailyJournalDraft | null;
 }
 
+const PROMPT_FONT_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'text-[12px] sm:text-[13px] leading-relaxed',
+  md: 'text-[13.5px] sm:text-base leading-relaxed',
+  lg: 'text-[16px] sm:text-[19px] leading-[1.7]',
+};
+
+const BODY_FONT_CLASS: Record<QuestionFontSize, string> = {
+  sm: 'text-[11px] sm:text-xs leading-relaxed',
+  md: 'text-xs sm:text-sm leading-relaxed',
+  lg: 'text-sm sm:text-base leading-relaxed',
+};
+
 interface Props {
   session: StudySession;
   cardCollection: Record<string, CardOwnedRecord>;
+  questionFontSize: QuestionFontSize;
+  onChangeFontSize: (size: QuestionFontSize) => void;
   onRecordAttempt: (attempt: AttemptRecord) => void;
   onAwardCard: (cardId: string) => void;
   onOpenCards?: () => void;
@@ -56,6 +71,8 @@ interface Props {
 export const StudyRunnerView: React.FC<Props> = ({
   session,
   cardCollection,
+  questionFontSize,
+  onChangeFontSize,
   onRecordAttempt,
   onAwardCard,
   onOpenCards,
@@ -506,21 +523,46 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   return (
     <div className="space-y-4 pb-24 fade-in-fast">
-      {/* Header strip */}
+      {/* Header strip with font-size switcher */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onExit}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 min-h-[38px]"
+          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 min-h-[38px] whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{session.mode === 'today' ? '途中保存して終了' : '終了する'}</span>
+          <span>{session.mode === 'today' ? '保存して終了' : '終了する'}</span>
         </button>
-        <div className="flex items-center gap-2 text-xs text-slate-600 font-mono tabular-nums">
-          {session.mode === 'today' && (
-            <span className="font-sans text-[11px] text-slate-400">自動保存</span>
-          )}
-          <span>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5"
+            role="group"
+            aria-label="文字サイズ切替"
+          >
+            {(
+              [
+                { value: 'sm', label: '小' },
+                { value: 'md', label: '標準' },
+                { value: 'lg', label: '大' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onChangeFontSize(opt.value)}
+                aria-pressed={questionFontSize === opt.value}
+                className={`min-h-[30px] px-2 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  questionFontSize === opt.value
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-slate-600 font-mono tabular-nums whitespace-nowrap">
             {index + 1} / {session.queue.length}
           </span>
         </div>
@@ -552,7 +594,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               {currentTable.title}
             </h2>
           )}
-          <p className="text-[13px] sm:text-base text-slate-900 leading-relaxed">
+          <p className={`${PROMPT_FONT_CLASS[questionFontSize]} text-slate-900`}>
             {currentMeta.prompt}
           </p>
         </div>
@@ -569,6 +611,7 @@ export const StudyRunnerView: React.FC<Props> = ({
             }}
             mode="study"
             graded={isGraded}
+            fontSize={questionFontSize}
             onFocusAmount={onFocusAmount}
             onOpenCalc={onOpenCalc}
           />
@@ -617,7 +660,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               )}
             </div>
 
-            <p className="text-xs sm:text-sm leading-relaxed">{currentMeta.summary}</p>
+            <p className={`${BODY_FONT_CLASS[questionFontSize]}`}>{currentMeta.summary}</p>
 
             {/* Show exact correct journal entry on error */}
             {currentJournal && !isCorrect && (

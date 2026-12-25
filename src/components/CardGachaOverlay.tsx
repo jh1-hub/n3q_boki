@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import { drawRandomCard, hasDerivedRelation } from '../data/cardCatalog';
 import type { CardDefinition, CardOwnedRecord } from '../types';
@@ -11,7 +11,16 @@ interface Props {
   onAcceptCard: (cardId: string) => void;
 }
 
-type GachaPhase = 'sealed' | 'revealed';
+type GachaPhase = 'sealed' | 'opening' | 'revealed';
+
+const SPARKLE_POSITIONS = [
+  { top: '-12%', left: '10%', delay: '0s', char: '✦' },
+  { top: '8%', right: '-8%', delay: '0.35s', char: '✧' },
+  { bottom: '18%', left: '-10%', delay: '0.6s', char: '◆' },
+  { bottom: '-6%', right: '14%', delay: '0.2s', char: '✦' },
+  { top: '42%', right: '-12%', delay: '0.85s', char: '✦' },
+  { top: '-8%', right: '26%', delay: '1.1s', char: '✧' },
+];
 
 export const CardGachaOverlay: React.FC<Props> = ({
   correctCount,
@@ -23,17 +32,28 @@ export const CardGachaOverlay: React.FC<Props> = ({
   const [phase, setPhase] = useState<GachaPhase>('sealed');
   const [hasRerolled, setHasRerolled] = useState(false);
   const [revealNonce, setRevealNonce] = useState(0);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const existingRecord = cardCollection[drawnCard.id];
   const isDuplicate = Boolean(existingRecord && existingRecord.count > 0);
   const derivedRelation = useMemo(() => hasDerivedRelation(drawnCard), [drawnCard]);
-  // Exact user rule: reroll 1 time only if already owned AND has no derived card relationship
+  // Exact rule: reroll 1 time only if already owned AND has no derived card relationship
   const canReroll = isDuplicate && !derivedRelation && !hasRerolled;
   const previewCount = (existingRecord?.count ?? 0) + 1;
 
-  const handleOpenPack = () => {
-    setPhase('revealed');
-    setRevealNonce((n) => n + 1);
+  const triggerOpenSequence = () => {
+    setPhase('opening');
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setPhase('revealed');
+      setRevealNonce((n) => n + 1);
+    }, 390);
   };
 
   const handleReroll = () => {
@@ -49,52 +69,95 @@ export const CardGachaOverlay: React.FC<Props> = ({
     onAcceptCard(drawnCard.id);
   };
 
+  const auraColor = !isDuplicate ? '#fbbf24' : drawnCard.color;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 overflow-y-auto bg-gradient-to-b from-slate-950/95 via-[#0b1f29]/95 to-slate-950/95 text-white"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 overflow-y-auto bg-[radial-gradient(circle_at_50%_35%,#16324a_0%,#091624_56%,#030712_100%)] text-white"
       role="dialog"
       aria-modal="true"
       aria-label="カード獲得演出"
     >
-      <div className="w-full max-w-sm flex flex-col items-center gap-5 my-auto py-4">
-        {/* Top clear banner */}
+      {/* Full-screen white/gold flash burst on reveal */}
+      {phase === 'revealed' && (
+        <div
+          key={`flash-${revealNonce}`}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 card-flash-burst"
+          style={{
+            background: `radial-gradient(circle at 50% 48%, rgba(255,255,255,0.92) 0%, ${auraColor}55 38%, transparent 72%)`,
+          }}
+        />
+      )}
+
+      <div className="relative z-20 w-full max-w-sm flex flex-col items-center gap-5 my-auto py-4">
+        {/* Header banner */}
         <div className="text-center space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-amber-300 text-xs font-bold tracking-wider uppercase">
+          <div className="inline-flex items-center gap-1.5 text-amber-300 text-xs font-bold tracking-wider">
             <Sparkles className="w-4 h-4" />
             <span>
-              {totalQuestions}問中{correctCount}問正解・獲得チャンス
+              {totalQuestions}問中{correctCount}問正解
             </span>
           </div>
-          <h2 className="text-xl font-bold text-white tracking-tight">
-            {phase === 'sealed' ? 'カードを1枚獲得しました！' : '獲得カード'}
+          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+            {phase === 'revealed' ? 'カード獲得' : '封印カードを1枚獲得'}
           </h2>
         </div>
 
-        {/* Sealed Pack Phase */}
-        {phase === 'sealed' && (
-          <div className="flex flex-col items-center gap-6 py-4">
-            <button
-              type="button"
-              onClick={handleOpenPack}
-              className="group relative w-[240px] h-[332px] rounded-[20px] border-2 border-teal-300/80 bg-gradient-to-br from-[#0F766E] via-[#134E4A] to-[#0f172a] card-pack-float flex flex-col items-center justify-center gap-5 p-6 active:scale-95 transition-transform focus:outline-none focus:ring-4 focus:ring-teal-400/50"
-            >
-              <div className="absolute inset-3 rounded-[14px] border border-amber-200/35 pointer-events-none" />
-              <span className="text-6xl select-none" aria-hidden="true">
-                📒
-              </span>
-              <div className="text-center space-y-1">
-                <p className="text-xs font-bold tracking-[0.2em] text-amber-200/90">
-                  BOKI 3 CARD
-                </p>
-                <p className="text-base font-bold text-white">
-                  タップして開封
-                </p>
-              </div>
-              <div className="w-16 h-1 rounded-full bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
-            </button>
+        {/* Sealed / Opening Sleeve Phase */}
+        {(phase === 'sealed' || phase === 'opening') && (
+          <div className="flex flex-col items-center gap-6 py-5">
+            <div className="relative flex items-center justify-center">
+              {/* Outer ambient glow halo */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute w-72 h-72 rounded-full blur-3xl opacity-35 bg-gradient-to-tr from-teal-400 via-amber-300 to-indigo-500"
+              />
+              <button
+                type="button"
+                disabled={phase === 'opening'}
+                onClick={triggerOpenSequence}
+                className={`relative w-[244px] h-[342px] rounded-[22px] p-[6px] bg-gradient-to-br from-amber-200 via-yellow-500 to-teal-400 active:scale-95 transition-transform focus:outline-none focus:ring-4 focus:ring-amber-300/60 overflow-hidden ${
+                  phase === 'opening' ? 'card-pack-charge' : 'card-pack-float'
+                }`}
+              >
+                <div className="relative h-full w-full rounded-[17px] bg-gradient-to-br from-[#0e2236] via-[#13334c] to-[#08131f] flex flex-col items-center justify-center gap-6 p-6 overflow-hidden">
+                  {/* Subtle geometric ledger grid inside sleeve */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-3 rounded-[12px] border border-amber-300/40"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-5 rounded-[9px] border border-teal-300/20"
+                  />
+                  {/* Moving diagonal holographic glint */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 -left-20 w-24 bg-gradient-to-r from-transparent via-amber-100/40 to-transparent card-pack-glint"
+                  />
 
-            <p className="text-xs text-teal-100/80 text-center">
-              カードをタップして中身を確認しましょう
+                  <span
+                    className="relative text-6xl select-none drop-shadow-[0_6px_14px_rgba(251,191,36,0.35)]"
+                    aria-hidden="true"
+                  >
+                    📒
+                  </span>
+                  <div className="relative text-center space-y-1.5">
+                    <p className="text-[11px] font-bold tracking-[0.28em] text-amber-200/90">
+                      BOKI 3 ARCHIVE
+                    </p>
+                    <p className="text-lg font-extrabold text-white tracking-wide">
+                      タップして開封
+                    </p>
+                  </div>
+                  <div className="relative w-16 h-[2px] rounded-full bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
+                </div>
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300 text-center">
+              タップすると封印が解除されます
             </p>
           </div>
         )}
@@ -102,42 +165,69 @@ export const CardGachaOverlay: React.FC<Props> = ({
         {/* Revealed Card Phase */}
         {phase === 'revealed' && (
           <div className="w-full flex flex-col items-center gap-4">
-            {/* Status badge OUTSIDE the card face */}
-            <div className="min-h-[28px] flex items-center justify-center">
+            {/* Status label strictly OUTSIDE the card face */}
+            <div className="min-h-[30px] flex items-center justify-center">
               {!isDuplicate ? (
-                <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold tracking-wide shadow">
-                  NEW! 初獲得
+                <span className="px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 text-xs font-extrabold tracking-wide shadow-[0_0_20px_rgba(251,191,36,0.45)]">
+                  初獲得
                 </span>
               ) : derivedRelation ? (
-                <span className="px-3 py-1 rounded-full bg-indigo-500 text-white text-xs font-bold shadow">
-                  所持済み・派生カード関係あり（習熟度UP）
+                <span className="px-3.5 py-1 rounded-full bg-indigo-500 text-white text-xs font-bold shadow">
+                  所持済み・派生関係あり（習熟度UP）
                 </span>
               ) : (
-                <span className="px-3 py-1 rounded-full bg-slate-700 text-slate-100 text-xs font-bold border border-slate-500">
-                  所持済み（{existingRecord.count}枚所持 → {previewCount}枚目）
+                <span className="px-3.5 py-1 rounded-full bg-slate-800/90 text-slate-100 text-xs font-semibold border border-slate-500/70">
+                  所持済み（{existingRecord.count}枚目 → {previewCount}枚目）
                 </span>
               )}
             </div>
 
-            {/* Burst Ring + Card Flip Reveal */}
-            <div key={revealNonce} className="relative flex items-center justify-center w-full">
+            {/* Starburst Rays + Double Shockwave + Floating Sparkles + 3D Flip */}
+            <div key={revealNonce} className="relative flex items-center justify-center w-full py-2">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute w-[360px] h-[360px] rounded-full boki-starburst-rays card-rays-spin opacity-80"
+              />
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute w-56 h-56 rounded-full border-4 card-burst-ring"
-                style={{ borderColor: !isDuplicate ? '#fbbf24' : drawnCard.color }}
+                style={{ borderColor: auraColor }}
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute w-48 h-48 rounded-full blur-3xl opacity-35"
-                style={{ backgroundColor: !isDuplicate ? '#f59e0b' : drawnCard.color }}
+                className="pointer-events-none absolute w-56 h-56 rounded-full border-2 card-burst-ring-delay"
+                style={{ borderColor: '#ffffff' }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute w-56 h-56 rounded-full blur-3xl opacity-45"
+                style={{ backgroundColor: auraColor }}
               />
 
-              <div className="relative card-reveal-flip rounded-[22px] overflow-hidden">
+              {/* Floating diamond sparkles */}
+              {SPARKLE_POSITIONS.map((sp, i) => (
+                <span
+                  key={i}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute text-amber-200 text-sm sm:text-base card-sparkle select-none"
+                  style={{
+                    top: sp.top,
+                    bottom: sp.bottom,
+                    left: sp.left,
+                    right: sp.right,
+                    animationDelay: sp.delay,
+                  }}
+                >
+                  {sp.char}
+                </span>
+              ))}
+
+              <div className="relative card-reveal-flip rounded-[24px] overflow-hidden">
                 <BokiCard card={drawnCard} count={previewCount} />
-                {/* Diagonal light sweep across card on reveal */}
+                {/* Diagonal light sweep across revealed card */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 -left-16 w-20 bg-gradient-to-r from-transparent via-white/70 to-transparent card-shine-sweep"
+                  className="pointer-events-none absolute inset-y-0 -left-20 w-24 bg-gradient-to-r from-transparent via-white/80 to-transparent card-shine-sweep"
                 />
               </div>
             </div>
@@ -145,11 +235,11 @@ export const CardGachaOverlay: React.FC<Props> = ({
             {/* Subtle explanatory note outside the card */}
             {isDuplicate && derivedRelation && drawnCard.derivedNames && (
               <p className="text-[11px] text-indigo-100/90 text-center leading-relaxed max-w-xs">
-                このカードは派生カード（{drawnCard.derivedNames.join('・')}）と関係があるため、再抽選対象外です。習熟度カウントが増えます。
+                派生カード（{drawnCard.derivedNames.join('・')}）と関係があるため再抽選対象外です。習熟度カウントが増えます。
               </p>
             )}
             {isDuplicate && !derivedRelation && !hasRerolled && (
-              <p className="text-[11px] text-teal-100/90 text-center leading-relaxed max-w-xs">
+              <p className="text-[11px] text-amber-100/90 text-center leading-relaxed max-w-xs">
                 すでに獲得済みで派生カード関係もないため、1度だけ再抽選できます。
               </p>
             )}
@@ -159,7 +249,7 @@ export const CardGachaOverlay: React.FC<Props> = ({
               </p>
             )}
 
-            {/* Action buttons */}
+            {/* Actions */}
             <div className="w-full space-y-2.5 pt-1">
               {canReroll && (
                 <button
@@ -175,9 +265,9 @@ export const CardGachaOverlay: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleAccept}
-                className="w-full min-h-[50px] rounded-xl bg-[#0F766E] text-white font-bold text-sm hover:bg-teal-600 active:scale-[0.98] transition-all shadow-lg"
+                className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-[#0F766E] to-[#0D9488] text-white font-bold text-sm hover:brightness-110 active:scale-[0.98] transition-all shadow-lg"
               >
-                {!isDuplicate ? 'コレクションに追加して結果を見る' : '受け取って結果を見る'}
+                {!isDuplicate ? '図鑑に登録して結果を見る' : '受け取って結果を見る'}
               </button>
             </div>
           </div>

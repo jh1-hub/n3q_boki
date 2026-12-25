@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { Calculator, CheckCircle2, ChevronDown, Plus, Trash2, XCircle } from 'lucide-react';
-import type { JournalQuestion, JournalUserAnswer } from '../types';
+import type { JournalQuestion, JournalUserAnswer, QuestionFontSize } from '../types';
 import { formatNumber, parseNumericInput } from '../utils/scoring';
 import { AccountPickerSheet } from './AccountPickerSheet';
 
 const MAX_LINES = 5;
+
+const FONT_SIZE_INPUT: Record<QuestionFontSize, string> = {
+  sm: 'text-[10.5px] sm:text-[11px]',
+  md: 'text-[11px] sm:text-xs',
+  lg: 'text-[13px] sm:text-sm',
+};
 
 interface Props {
   question: JournalQuestion;
@@ -15,6 +21,7 @@ interface Props {
   onFocusAmount: (label: string, setter: (value: string) => void) => void;
   onOpenCalc?: () => void;
   showCalcButton?: boolean;
+  fontSize?: QuestionFontSize;
 }
 
 export const JournalEditor: React.FC<Props> = ({
@@ -26,6 +33,7 @@ export const JournalEditor: React.FC<Props> = ({
   onFocusAmount,
   onOpenCalc,
   showCalcButton = true,
+  fontSize = 'md',
 }) => {
   const [pickerTarget, setPickerTarget] = useState<{
     side: 'debit' | 'credit';
@@ -121,7 +129,7 @@ export const JournalEditor: React.FC<Props> = ({
                 type="button"
                 disabled={graded}
                 onClick={() => setPickerTarget({ side, index: idx })}
-                className={`w-full min-h-[36px] sm:min-h-[40px] px-2 rounded-lg border text-left text-[11px] sm:text-xs flex items-center justify-between gap-1 transition-colors min-w-0 ${
+                className={`w-full min-h-[36px] sm:min-h-[40px] px-2 rounded-lg border text-left ${FONT_SIZE_INPUT[fontSize]} flex items-center justify-between gap-1 transition-colors min-w-0 ${
                   graded
                     ? isMatched
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
@@ -144,7 +152,7 @@ export const JournalEditor: React.FC<Props> = ({
                 disabled={graded}
                 value={line.account}
                 onChange={(e) => updateLine(side, idx, { account: e.target.value })}
-                className="w-full min-h-[36px] sm:min-h-[40px] px-1.5 rounded border border-slate-300 bg-white text-[11px] sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className={`w-full min-h-[36px] sm:min-h-[40px] px-1.5 rounded border border-slate-300 bg-white ${FONT_SIZE_INPUT[fontSize]} text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600`}
               >
                 <option value="">（科目）</option>
                 {question.accountOptions.map((opt) => (
@@ -188,7 +196,7 @@ export const JournalEditor: React.FC<Props> = ({
                 const raw = e.target.value.replace(/[^0-9,]/g, '');
                 updateLine(side, idx, { amount: raw });
               }}
-              className={`w-full min-h-[34px] sm:min-h-[40px] pl-5 pr-2 font-mono tabular-nums text-right text-[11px] sm:text-xs border focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+              className={`w-full min-h-[34px] sm:min-h-[40px] pl-5 pr-2 font-mono tabular-nums text-right ${FONT_SIZE_INPUT[fontSize]} border focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                 mode === 'exam' ? 'rounded' : 'rounded-lg'
               } ${
                 graded

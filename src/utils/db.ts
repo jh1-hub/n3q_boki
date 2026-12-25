@@ -20,6 +20,7 @@ const STORE_META = 'meta';
 export const DEFAULT_SETTINGS: AppSettings = {
   hideCalcInExam: false,
   lastBackupAt: null,
+  questionFontSize: 'md',
 };
 
 export interface MockExamDraft {
@@ -382,6 +383,12 @@ export function validateAndParseBackup(
           typeof incomingSettings.lastBackupAt === 'number'
             ? incomingSettings.lastBackupAt
             : null,
+        questionFontSize:
+          incomingSettings.questionFontSize === 'sm' ||
+          incomingSettings.questionFontSize === 'md' ||
+          incomingSettings.questionFontSize === 'lg'
+            ? incomingSettings.questionFontSize
+            : 'md',
       },
       cardCollection: validCardCollection,
     },

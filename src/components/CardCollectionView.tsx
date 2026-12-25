@@ -27,7 +27,7 @@ const MINI_FRAME_CLASS: Record<ReturnType<typeof getMasteryTier>, string> = {
 
 export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) => {
   const [selectedCategory, setSelectedCategory] = useState<'all' | CardCategory>('all');
-  const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('all');
+  const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('owned');
   const [activeCard, setActiveCard] = useState<CardDefinition | null>(null);
 
   const totalCards = CARD_CATALOG.length;
@@ -91,25 +91,43 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
           </p>
         </div>
 
-        {/* Rich gold-teal overall completion bar */}
+        {/* Stacked multi-category collection bar for instant at-a-glance status */}
         <div className="space-y-1.5">
-          <div className="h-2.5 rounded-full bg-slate-800/90 border border-white/10 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-teal-400 via-amber-300 to-amber-400 transition-all"
-              style={{ width: `${overallPct}%` }}
-            />
+          <div
+            className="flex h-4 w-full rounded-full bg-slate-900/90 border border-white/15 overflow-hidden gap-[1px] p-[1px]"
+            role="img"
+            aria-label={`コレクション状況 ${ownedUniqueCount}/${totalCards}枚`}
+          >
+            {categoryStats.map((cat) => {
+              const segWidth = totalCards > 0 ? (cat.total / totalCards) * 100 : 0;
+              const fillPct = cat.total > 0 ? (cat.owned / cat.total) * 100 : 0;
+              return (
+                <div
+                  key={cat.key}
+                  className="h-full bg-white/[0.06] first:rounded-l-full last:rounded-r-full overflow-hidden"
+                  style={{ width: `${segWidth}%` }}
+                  title={`${cat.shortLabel}: ${cat.owned}/${cat.total}`}
+                >
+                  <div
+                    className="h-full transition-all"
+                    style={{ width: `${fillPct}%`, backgroundColor: cat.color }}
+                  />
+                </div>
+              );
+            })}
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-300 font-mono tabular-nums">
-            <span>獲得済み {ownedUniqueCount}種</span>
+            <span>獲得済み {ownedUniqueCount} / {totalCards}枚（{overallPct}%）</span>
             <span>残り {totalCards - ownedUniqueCount}種</span>
           </div>
         </div>
 
-        {/* 9 tactile category filter tabs */}
+        {/* 9 tactile category filter tabs with inline fill bar */}
         <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
           {categoryStats.map((cat) => {
             const isActive = selectedCategory === cat.key;
             const isComplete = cat.owned === cat.total && cat.total > 0;
+            const pct = cat.total > 0 ? Math.round((cat.owned / cat.total) * 100) : 0;
             return (
               <button
                 key={cat.key}
@@ -117,33 +135,35 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
                 onClick={() =>
                   setSelectedCategory((prev) => (prev === cat.key ? 'all' : cat.key))
                 }
-                className={`rounded-xl px-2 py-2 text-left border transition-all active:scale-[0.97] min-h-[48px] ${
+                className={`rounded-xl px-2 py-2 text-left border transition-all active:scale-[0.97] min-h-[54px] flex flex-col justify-between ${
                   isActive
                     ? 'bg-amber-300/20 border-amber-300 text-white shadow-[0_0_12px_rgba(251,191,36,0.22)]'
                     : 'bg-white/[0.06] border-white/10 text-slate-200 hover:bg-white/[0.11] hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span
-                    className="h-1.5 w-3.5 rounded-full shrink-0"
-                    style={{ backgroundColor: cat.color }}
-                  />
+                  <span className="text-[11px] font-semibold truncate">{cat.shortLabel}</span>
                   {isComplete && (
                     <span className="text-[10px] text-amber-300 leading-none" aria-label="コンプリート">
                       ✦
                     </span>
                   )}
                 </div>
-                <span className="block text-[11px] font-semibold truncate mt-1">
-                  {cat.shortLabel}
-                </span>
-                <span
-                  className={`block font-mono tabular-nums text-[10px] mt-0.5 ${
-                    isActive ? 'text-amber-200' : 'text-slate-400'
-                  }`}
-                >
-                  {cat.owned}/{cat.total}
-                </span>
+                <div className="mt-1 space-y-1">
+                  <div className="h-1.5 w-full rounded-full bg-slate-950/60 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${pct}%`, backgroundColor: cat.color }}
+                    />
+                  </div>
+                  <span
+                    className={`block font-mono tabular-nums text-[10px] leading-none ${
+                      isActive ? 'text-amber-200' : 'text-slate-300'
+                    }`}
+                  >
+                    {cat.owned}/{cat.total}
+                  </span>
+                </div>
               </button>
             );
           })}
@@ -188,8 +208,30 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
 
       {/* 2-column mobile foil card album grid */}
       {filteredCards.length === 0 ? (
-        <div className="max-w-5xl mx-auto rounded-2xl border border-white/10 bg-slate-900/45 p-10 text-center text-sm text-slate-300">
-          該当するカードはありません。
+        <div className="max-w-5xl mx-auto rounded-2xl border border-white/10 bg-slate-900/50 p-8 sm:p-10 text-center space-y-3.5">
+          <p className="text-sm font-medium text-slate-200">
+            {ownershipFilter === 'owned' && ownedUniqueCount === 0
+              ? 'まだ獲得したカードがありません。「今日の仕訳5題」で3問以上正解すると1枚獲得できます。'
+              : '該当するカードはありません。'}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {ownershipFilter === 'owned' && (
+              <button
+                type="button"
+                onClick={() => setOwnershipFilter('all')}
+                className="min-h-[40px] px-4 rounded-xl bg-amber-300 text-slate-950 text-xs font-bold hover:bg-amber-200"
+              >
+                全カード枠を見る
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-h-[40px] px-4 rounded-xl border border-white/20 text-slate-100 text-xs font-semibold hover:bg-white/10"
+            >
+              ホームへ戻る
+            </button>
+          </div>
         </div>
       ) : (
         <section className="max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-3.5">

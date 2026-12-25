@@ -168,33 +168,55 @@ export const HomeView: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="h-2 rounded-full bg-white/10 border border-white/10 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-teal-300 via-amber-300 to-amber-400 transition-all"
-            style={{ width: `${cardPct}%` }}
-          />
+        <div
+          className="flex h-3.5 w-full rounded-full bg-slate-950/70 border border-white/15 overflow-hidden gap-[1px] p-[1px]"
+          role="img"
+          aria-label={`コレクション状況 ${ownedCardsCount}/${totalCards}枚`}
+        >
+          {cardCategoryStats.map((cat) => {
+            const segWidth = totalCards > 0 ? (cat.total / totalCards) * 100 : 0;
+            const fillPct = cat.total > 0 ? (cat.owned / cat.total) * 100 : 0;
+            return (
+              <div
+                key={cat.key}
+                className="h-full bg-white/[0.06] first:rounded-l-full last:rounded-r-full overflow-hidden"
+                style={{ width: `${segWidth}%` }}
+                title={`${cat.shortLabel}: ${cat.owned}/${cat.total}`}
+              >
+                <div
+                  className="h-full transition-all"
+                  style={{ width: `${fillPct}%`, backgroundColor: cat.color }}
+                />
+              </div>
+            );
+          })}
         </div>
 
         <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
-          {cardCategoryStats.map((cat) => (
-            <div
-              key={cat.key}
-              className="rounded-lg bg-white/[0.08] border border-white/10 px-2 py-1.5"
-            >
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                />
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-100 truncate">
-                  {cat.shortLabel}
-                </span>
+          {cardCategoryStats.map((cat) => {
+            const pct = cat.total > 0 ? Math.round((cat.owned / cat.total) * 100) : 0;
+            return (
+              <div
+                key={cat.key}
+                className="rounded-lg bg-white/[0.08] border border-white/10 px-2 py-1.5 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-100 truncate">
+                    {cat.shortLabel}
+                  </span>
+                  <span className="font-mono tabular-nums text-[10px] font-semibold text-amber-200/95 shrink-0">
+                    {cat.owned}/{cat.total}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-950/60 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${pct}%`, backgroundColor: cat.color }}
+                  />
+                </div>
               </div>
-              <div className="font-mono tabular-nums text-[11px] font-semibold text-amber-200/95 pl-4 mt-0.5">
-                {cat.owned}/{cat.total}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </button>
 
