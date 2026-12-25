@@ -50,7 +50,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
   {
     id: 'mock-fixed-4',
     title: '第4回 予想模試（頻出ひっかけ攻略）',
-    description: '当座借越・現金過不足決算・資本的支出・利益準備金上限など頻出15問＋小口現金出納帳＋P/L・B/S。',
+    description: '当座借越（一勘定制）・現金過不足決算・資本的支出・利益準備金上限など頻出15問＋小口現金出納帳＋P/L・B/S。',
     difficultyLabel: '頻出応用',
     q1Ids: [
       'j-46', 'j-47', 'j-48', 'j-49', 'j-50',

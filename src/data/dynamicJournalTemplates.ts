@@ -178,7 +178,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
     id: 'dyn-04',
     topic: '現金預金',
     difficulty: 'standard',
-    label: '当座借越の発生',
+    label: '当座借越の決算振替',
     generate: (rng, instanceId) => {
       const balance = pick(rng, [40000, 50000, 60000, 80000, 90000, 120000]);
       const over = pick(rng, [30000, 40000, 50000, 70000, 80000, 100000]);
@@ -190,19 +190,16 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         section: 'q1',
         topic: '現金預金',
         difficulty: 'standard',
-        patternTag: '数値ランダム：当座借越',
-        prompt: `当座預金残高が¥${fmt(balance)}の状態で、買掛金¥${fmt(pay)}の支払いのため小切手を振り出した（当座借越契約あり）。`,
-        debit: [{ account: '買掛金', amount: pay }],
-        credit: [
-          { account: '当座預金', amount: balance },
-          { account: '当座借越', amount: over },
-        ],
+        patternTag: '数値ランダム：当座借越（決算振替）',
+        prompt: `決算日を迎えた。当座預金勘定に借方残高¥${fmt(balance)}の状態で小切手¥${fmt(pay)}を振り出した（当座借越契約あり）まま、その後の入出金はなかった。なお、記帳は、期中は残高を超えて引き出しても当座預金勘定だけで行い、決算日に当座預金勘定の貸方残高を当座借越勘定へ振り替えることとする。決算日における振替仕訳を行いなさい。`,
+        debit: [{ account: '当座預金', amount: over }],
+        credit: [{ account: '当座借越', amount: over }],
         accountOptions: opts('当座借越', '借入金', '支払手形', '未払金'),
-        summary: '当座預金残高を超過した支払分は負債「当座借越」とします。',
+        summary: '決算日に残った当座預金勘定の貸方残高（残高超過分）を「当座借越」へ振り替えます。',
         explanationSteps: [
-          `買掛金の減少：借方「買掛金 ${fmt(pay)}」。`,
-          `残高分までを貸方「当座預金 ${fmt(balance)}」。`,
-          `不足分 ${fmt(pay)} − ${fmt(balance)} = ${fmt(over)} を貸方「当座借越」。`,
+          `当座預金勘定の貸方残高：${fmt(pay)} − ${fmt(balance)} = ${fmt(over)}円。`,
+          `借方「当座預金 ${fmt(over)}」で貸方残高を解消。`,
+          `貸方「当座借越 ${fmt(over)}」として負債に振り替えます。`,
         ],
         points: 3,
       };
