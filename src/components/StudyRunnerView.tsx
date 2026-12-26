@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -132,6 +132,11 @@ export const StudyRunnerView: React.FC<Props> = ({
   };
 
   const item = session.queue[index];
+  const questionStartRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    questionStartRef.current = Date.now();
+  }, [session.sessionKey, index, item?.id]);
 
   const currentJournal: JournalQuestion | undefined = useMemo(
     () => (item?.section === 'q1' ? resolveJournalQuestion(item.id) : undefined),
@@ -462,6 +467,10 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   const handleGrade = () => {
     if (isGraded) return;
+    const durationSec = Math.min(
+      600,
+      Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000))
+    );
     let nextResults = results;
     if (currentJournal && jAns) {
       const res = gradeJournalQuestion(currentJournal, jAns);
@@ -476,6 +485,7 @@ export const StudyRunnerView: React.FC<Props> = ({
         maxPoints: res.maxPoints,
         mode: session.mode,
         timestamp: Date.now(),
+        durationSec,
       });
       nextResults = [
         ...results,
@@ -497,6 +507,7 @@ export const StudyRunnerView: React.FC<Props> = ({
         maxPoints: res.maxPoints,
         mode: session.mode,
         timestamp: Date.now(),
+        durationSec,
       });
       nextResults = [
         ...results,

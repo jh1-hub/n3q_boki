@@ -146,6 +146,14 @@ export default function App() {
     });
   }, []);
 
+  const handleChangeExamDate = useCallback((nextDate: string | null) => {
+    setSettings((prev) => {
+      const next = { ...prev, examDate: nextDate };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
   const handleSaveDailyDraft = useCallback((next: DailyJournalDraft | null) => {
     setDailyDraft(next);
     saveDailyDraft(next).catch(() => {});
@@ -392,8 +400,10 @@ export default function App() {
             reviewQueue={reviewQueue}
             mockExams={mockExams}
             cardCollection={cardCollection}
+            examDate={settings.examDate ?? null}
             hasExamDraft={examDraft !== null}
             dailyDraft={dailyDraft}
+            onChangeExamDate={handleChangeExamDate}
             onStartDaily={handleStartDaily}
             onStartNewDaily={handleStartNewDaily}
             onStartTargetedFive={handleStartTargetedFive}

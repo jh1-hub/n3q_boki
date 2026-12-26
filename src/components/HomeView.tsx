@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  Calendar,
   ClipboardCheck,
   Clock,
   Layers,
@@ -24,8 +25,12 @@ import {
   computeLearningStreak,
   computeSectionAccuracy,
   computeWeakestQ1Topic,
+  computeWeeklySummary,
+  formatStudyDuration,
   getLocalDateKey,
+  getNextExamCountdown,
 } from '../utils/studyEngine';
+import { WeeklyRingChart } from './WeeklyRingChart';
 import { PWAInstallButton } from './PWAControls';
 
 interface Props {
@@ -33,8 +38,10 @@ interface Props {
   reviewQueue: ReviewItem[];
   mockExams: MockExamRecord[];
   cardCollection: Record<string, CardOwnedRecord>;
+  examDate: string | null;
   hasExamDraft: boolean;
   dailyDraft: DailyJournalDraft | null;
+  onChangeExamDate: (date: string | null) => void;
   onStartDaily: () => void;
   onStartNewDaily: (excludeIds?: string[]) => void;
   onStartTargetedFive: () => void;
@@ -49,8 +56,10 @@ export const HomeView: React.FC<Props> = ({
   reviewQueue,
   mockExams,
   cardCollection,
+  examDate,
   hasExamDraft,
   dailyDraft,
+  onChangeExamDate,
   onStartDaily,
   onStartNewDaily,
   onStartTargetedFive,
@@ -59,6 +68,7 @@ export const HomeView: React.FC<Props> = ({
   onOpenCards,
   onNavigate,
 }) => {
+  const [editingExamDate, setEditingExamDate] = useState(false);
   const now = Date.now();
   const dueCount = reviewQueue.filter((r) => r.nextReviewAt <= now).length;
   const q1Acc = computeSectionAccuracy(attempts, 'q1', 10);
@@ -67,6 +77,12 @@ export const HomeView: React.FC<Props> = ({
   const latestExam = mockExams[0];
   const streak = computeLearningStreak(attempts, now);
   const weakTopic = computeWeakestQ1Topic(attempts);
+  const weekly = computeWeeklySummary(attempts, mockExams, now);
+  const countdown = getNextExamCountdown(examDate, now);
+  const maxDayCount = Math.max(
+    5,
+    ...weekly.dailyBars.map((b) => b.count + (b.hasExam ? 1 : 0))
+  );
 
   const todayCount = attempts.filter((a) => {
     const d = new Date(a.timestamp);
@@ -94,125 +110,207 @@ export const HomeView: React.FC<Props> = ({
   });
 
   return (
-    <div className="space-y-4 sm:space-y-6 lg:space-y-7 fade-in-fast">
-      {/* Top 2 large side-by-side emoji icon tiles (□□) */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="メインメニュー">
-        {/* Left tile: 今日の仕訳5題 */}
+    <div className="space-y-3.5 sm:space-y-5 lg:space-y-6 fade-in-fast">
+      {/* Weekly Learning Dashboard (tap body to open History, tap countdown to edit date) */}
+      <section
+        className="rounded-3xl border border-slate-200 hover:border-teal-300/80 transition-colors boki-progress-panel p-4 sm:p-5 text-slate-900 space-y-3"
+        aria-label="今週の学習経過"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('history')}
+            className="text-left text-xs sm:text-[13px] font-bold text-slate-900 hover:text-[#0F766E] transition-colors whitespace-nowrap min-h-[32px] inline-flex items-center"
+          >
+            今週の学習
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEditingExamDate((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 -mr-1.5 text-[11px] sm:text-xs font-mono tabular-nums font-semibold text-[#1E3A8A] hover:bg-blue-50 transition-colors whitespace-nowrap shrink-0 min-h-[32px]"
+            title="受験予定日を変更"
+          >
+            <Calendar className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+            <span>
+              {countdown.label} {countdown.shortDate}{' '}
+              {countdown.daysRemaining > 0
+                ? `あと${countdown.daysRemaining}日`
+                : countdown.daysRemaining === 0
+                ? '本日'
+                : '経過'}
+            </span>
+          </button>
+        </div>
+
+        {editingExamDate && (
+          <div className="rounded-xl border border-blue-200 bg-blue-50/75 px-3 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+            <label className="font-semibold text-blue-950 whitespace-nowrap" htmlFor="exam-date-input">
+              受験予定日
+            </label>
+            <input
+              id="exam-date-input"
+              type="date"
+              value={examDate ?? countdown.dateStr}
+              onChange={(e) => onChangeExamDate(e.target.value || null)}
+              className="rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {countdown.isCustom && (
+              <button
+                type="button"
+                onClick={() => onChangeExamDate(null)}
+                className="rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-blue-900 hover:bg-blue-100 whitespace-nowrap"
+              >
+                統一試験日に戻す
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setEditingExamDate(false)}
+              className="ml-auto rounded-lg bg-[#1E3A8A] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-900 whitespace-nowrap"
+            >
+              閉じる
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onNavigate('history')}
+          className="group w-full text-left flex items-center gap-4 sm:gap-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-2xl"
+          aria-label="学習履歴画面を開く"
+        >
+          {/* 7-segment Mon–Sun lit progress ring */}
+          <WeeklyRingChart days={weekly.dailyBars} size={90} strokeWidth={10} />
+
+          {/* Right side: KPI triad + 7-day bar chart */}
+          <div className="flex-1 min-w-0 space-y-2.5">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">学習時間</p>
+                <p className="font-mono tabular-nums text-sm sm:text-lg font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
+                  {formatStudyDuration(weekly.weekDurationSec)}
+                </p>
+              </div>
+              <div className="min-w-0 border-l border-slate-200/80 pl-2 sm:pl-3">
+                <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">仕訳解答</p>
+                <p className="font-mono tabular-nums text-sm sm:text-lg font-extrabold text-slate-900 leading-tight mt-0.5">
+                  {weekly.weekQ1Count}
+                  <span className="text-[10px] sm:text-xs font-semibold text-slate-500 ml-0.5">
+                    問
+                  </span>
+                </p>
+              </div>
+              <div className="min-w-0 border-l border-slate-200/80 pl-2 sm:pl-3">
+                <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">正答率</p>
+                <p className="font-mono tabular-nums text-sm sm:text-lg font-extrabold text-[#0F766E] leading-tight mt-0.5">
+                  {weekly.weekAccuracy !== null ? `${weekly.weekAccuracy}%` : '—'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 items-end pt-1 border-t border-slate-100">
+              {weekly.dailyBars.map((bar) => {
+                const effective = bar.count + (bar.hasExam ? 1 : 0);
+                const pct =
+                  effective > 0 ? Math.max(24, Math.round((effective / maxDayCount) * 100)) : 0;
+                return (
+                  <div
+                    key={bar.dateKey}
+                    className="flex flex-col items-center gap-0.5"
+                    title={`${bar.label}: ${bar.count}問${bar.hasExam ? ' + 模試' : ''}`}
+                  >
+                    <div className="w-full h-8 sm:h-9 flex flex-col items-center justify-end gap-0.5">
+                      {bar.count > 0 && (
+                        <span className="font-mono tabular-nums text-[8.5px] sm:text-[9px] text-slate-500 leading-none">
+                          {bar.count}
+                        </span>
+                      )}
+                      <div
+                        className={`w-full max-w-[16px] rounded-t-sm transition-all ${
+                          effective === 0
+                            ? 'h-[3px] rounded-sm bg-slate-200/80'
+                            : bar.isToday
+                            ? 'bg-gradient-to-t from-[#0F766E] to-teal-400'
+                            : bar.count > 0
+                            ? 'bg-teal-400/80'
+                            : 'bg-blue-400/80'
+                        }`}
+                        style={effective > 0 ? { height: `${Math.min(72, pct * 0.72)}%` } : undefined}
+                      />
+                    </div>
+                    <span
+                      className={`text-[9.5px] sm:text-[10px] leading-none ${
+                        bar.isToday ? 'font-bold text-[#0F766E]' : 'text-slate-400'
+                      }`}
+                    >
+                      {bar.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </button>
+      </section>
+
+      {/* Primary Hero: Full-width 今日の仕訳5題 */}
+      <section aria-label="メインメニュー">
         <button
           type="button"
           onClick={onStartDaily}
-          className="group relative text-left rounded-3xl boki-daily-tile border border-teal-300/40 p-4 sm:p-5 text-white flex flex-col justify-between min-h-[168px] sm:min-h-[188px] overflow-hidden hover:brightness-105 active:scale-[0.975] transition-all"
+          className="group relative w-full text-left rounded-3xl boki-daily-tile border border-teal-300/40 p-4 sm:p-5 text-white flex flex-col justify-between gap-4 overflow-hidden hover:brightness-105 active:scale-[0.985] transition-all"
         >
-          <div className="flex items-start justify-between gap-2">
-            <span
-              className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 border border-white/25 text-4xl sm:text-[42px] leading-none shadow-sm group-hover:scale-105 group-hover:-rotate-3 transition-transform select-none"
-              aria-hidden="true"
-            >
-              📒
-            </span>
-            <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5 text-right">
-              <span className="font-mono tabular-nums text-[11px] sm:text-xs font-bold text-teal-50/95">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+              <span
+                className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 border border-white/25 text-4xl sm:text-[42px] leading-none shadow-sm shrink-0 group-hover:scale-105 group-hover:-rotate-3 transition-transform select-none"
+                aria-hidden="true"
+              >
+                📒
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+                  今日の仕訳5題
+                </h1>
+                <p className="text-xs sm:text-sm text-teal-50/90 mt-1 leading-snug">
+                  {dailyDraft
+                    ? '途中から再開できます'
+                    : streak.dailyClearedToday
+                    ? '大問1のみ・もう1セット挑戦可'
+                    : '大問1のみ・3問正解でカード獲得'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-1.5 shrink-0 text-right">
+              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-teal-50">
                 {dailyDraft
                   ? `${dailyDoneCount}/${dailyTotalCount}`
                   : streak.dailyClearedToday
                   ? '本日クリア ✓'
                   : `今日 ${todayCount}題`}
               </span>
-              {streak.streakDays > 0 && (
-                <span className="font-mono tabular-nums text-[10px] sm:text-[11px] font-bold text-amber-200 leading-none">
-                  🔥 {streak.streakDays}日連続
-                </span>
-              )}
+              <ArrowRight className="w-4 h-4 text-teal-100/90 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
 
-          <div className="space-y-2 mt-4">
-            <div>
-              <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight">
-                今日の仕訳5題
-              </h1>
-              <p className="text-[11px] sm:text-xs text-teal-50/85 mt-0.5 leading-snug">
-                {dailyDraft
-                  ? '途中から再開できます'
-                  : streak.dailyClearedToday
-                  ? '大問1のみ・もう1セット挑戦可'
-                  : '大問1のみ・3問正解でカード'}
-              </p>
-            </div>
-            {/* 5-segment progress bar */}
-            <div
-              className="grid grid-cols-5 gap-1 pt-0.5"
-              aria-hidden="true"
-            >
-              {Array.from({ length: dailyTotalCount }).map((_, idx) => {
-                const filled = dailyDraft
-                  ? idx < dailyDoneCount
-                  : streak.dailyClearedToday
-                  ? true
-                  : false;
-                return (
-                  <div
-                    key={idx}
-                    className={`h-1.5 rounded-full transition-colors ${
-                      filled ? 'bg-amber-300' : 'bg-white/25'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </button>
-
-        {/* Right tile: Card Collection */}
-        <button
-          type="button"
-          onClick={onOpenCards}
-          className="group relative text-left rounded-3xl boki-folio-banner border border-amber-300/45 p-4 sm:p-5 text-white shadow-md flex flex-col justify-between min-h-[168px] sm:min-h-[188px] overflow-hidden hover:border-amber-300/80 active:scale-[0.975] transition-all"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <span
-              className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-300/15 border border-amber-200/35 text-4xl sm:text-[42px] leading-none shadow-sm group-hover:scale-105 group-hover:rotate-3 transition-transform select-none"
-              aria-hidden="true"
-            >
-              🃏
-            </span>
-            <span className="font-mono tabular-nums text-[11px] sm:text-xs font-bold text-amber-300 shrink-0 pt-0.5">
-              {cardPct}%
-            </span>
-          </div>
-
-          <div className="space-y-2 mt-4">
-            <div>
-              <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight">
-                Card Collection
-              </h2>
-              <p className="font-mono tabular-nums text-[11px] sm:text-xs text-amber-100/90 mt-0.5 leading-snug">
-                {ownedCardsCount} / {totalCards} 枚収集
-              </p>
-            </div>
-            {/* Stacked multi-segment category progress bar */}
-            <div
-              className="flex h-2 w-full rounded-full bg-slate-950/70 border border-white/15 overflow-hidden gap-[1px] p-[1px]"
-              role="img"
-              aria-label={`コレクション状況 ${ownedCardsCount}/${totalCards}枚`}
-            >
-              {cardCategoryStats.map((cat) => {
-                const segWidth = totalCards > 0 ? (cat.total / totalCards) * 100 : 0;
-                const fillPct = cat.total > 0 ? (cat.owned / cat.total) * 100 : 0;
-                return (
-                  <div
-                    key={cat.key}
-                    className="h-full bg-white/[0.08] first:rounded-l-full last:rounded-r-full overflow-hidden"
-                    style={{ width: `${segWidth}%` }}
-                  >
-                    <div
-                      className="h-full transition-all"
-                      style={{ width: `${fillPct}%`, backgroundColor: cat.color }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+          {/* 5-segment progress bar */}
+          <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
+            {Array.from({ length: dailyTotalCount }).map((_, idx) => {
+              const filled = dailyDraft
+                ? idx < dailyDoneCount
+                : streak.dailyClearedToday
+                ? true
+                : false;
+              return (
+                <div
+                  key={idx}
+                  className={`h-2 rounded-full transition-colors ${
+                    filled ? 'bg-amber-300' : 'bg-white/25'
+                  }`}
+                />
+              );
+            })}
           </div>
         </button>
       </section>
@@ -305,20 +403,30 @@ export const HomeView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Compact category progress bar strip for Card Collection */}
+      {/* Unified Card Collection Entry & Category Progress Card */}
       <button
         type="button"
         onClick={onOpenCards}
-        className="w-full text-left rounded-2xl border border-amber-300/35 boki-folio-banner p-3 sm:p-4 text-white shadow-sm hover:border-amber-300/70 active:scale-[0.995] transition-all space-y-2.5"
+        className="group w-full text-left rounded-2xl border border-amber-300/40 boki-folio-banner p-3.5 sm:p-4 text-white shadow-sm hover:border-amber-300/75 active:scale-[0.995] transition-all space-y-3"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold tracking-wide text-amber-200/95">
-            カテゴリ別コレクション状況
-          </span>
-          <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums text-amber-100/85">
-            <span>{ownedCardsCount}/{totalCards}枚</span>
-            <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
-          </span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-300/15 border border-amber-200/35 text-2xl sm:text-[28px] leading-none shrink-0 group-hover:scale-105 group-hover:rotate-3 transition-transform select-none"
+              aria-hidden="true"
+            >
+              🃏
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight truncate">
+                Collection
+              </h2>
+              <p className="font-mono tabular-nums text-[11px] sm:text-xs text-amber-100/90 mt-0.5 leading-snug">
+                {ownedCardsCount} / {totalCards} 枚収集 · {cardPct}%
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
         </div>
 
         <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">

@@ -129,7 +129,7 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
               簿記3級 図鑑
             </p>
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Card Collection
+              Collection
             </h1>
           </div>
           <p className="text-xs text-slate-300">

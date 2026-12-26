@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastBackupAt: null,
   questionFontSize: 'md',
   soundEnabled: true,
+  examDate: null,
 };
 
 export interface MockExamDraft {
@@ -394,6 +395,11 @@ export function validateAndParseBackup(
           typeof incomingSettings.soundEnabled === 'boolean'
             ? incomingSettings.soundEnabled
             : true,
+        examDate:
+          typeof incomingSettings.examDate === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(incomingSettings.examDate)
+            ? incomingSettings.examDate
+            : null,
       },
       cardCollection: validCardCollection,
     },

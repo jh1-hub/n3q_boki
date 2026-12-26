@@ -100,6 +100,7 @@ export interface AttemptRecord {
   maxPoints: number;
   mode: 'today' | 'topic' | 'review' | 'exam';
   timestamp: number;
+  durationSec?: number;
 }
 
 export interface ReviewItem {
@@ -138,6 +139,7 @@ export interface AppSettings {
   lastBackupAt: number | null;
   questionFontSize?: QuestionFontSize;
   soundEnabled?: boolean;
+  examDate?: string | null;
 }
 
 export type CardCategory =
