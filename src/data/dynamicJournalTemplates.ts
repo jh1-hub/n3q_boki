@@ -750,6 +750,193 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
       };
     },
   },
+  {
+    id: 'dyn-19',
+    topic: '商品売買',
+    difficulty: 'standard',
+    label: '仕入＋当社負担引取運賃',
+    generate: (rng, instanceId) => {
+      const goods = pick(rng, [120000, 150000, 180000, 220000, 250000, 320000]);
+      const freight = pick(rng, [2500, 3000, 4500, 5000, 6000, 8000]);
+      const total = goods + freight;
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '商品売買',
+        difficulty: 'standard',
+        patternTag: '数値ランダム：仕入諸掛（当社負担）',
+        prompt: `商品¥${fmt(goods)}を掛けで仕入れ、当社負担の引取運賃¥${fmt(freight)}を現金で支払った。`,
+        debit: [{ account: '仕入', amount: total }],
+        credit: [
+          { account: '買掛金', amount: goods },
+          { account: '現金', amount: freight },
+        ],
+        accountOptions: opts('発送費', '立替金', '前払金', '支払手数料'),
+        summary: '当社負担の仕入諸掛（引取運賃）は「仕入」勘定の金額に含めます。',
+        explanationSteps: [
+          `仕入原価：${fmt(goods)} ＋ ${fmt(freight)} = ${fmt(total)}円（借方「仕入」）。`,
+          `商品代金は掛け：貸方「買掛金 ${fmt(goods)}」。`,
+          `運賃の現金支払：貸方「現金 ${fmt(freight)}」。`,
+        ],
+        points: 3,
+      };
+    },
+  },
+  {
+    id: 'dyn-20',
+    topic: '商品売買',
+    difficulty: 'standard',
+    label: '前払金充当＋掛け仕入',
+    generate: (rng, instanceId) => {
+      const total = pick(rng, [240000, 300000, 360000, 420000, 500000]);
+      const deposit = pick(rng, [50000, 60000, 80000, 100000, 120000]);
+      const creditAmt = total - deposit;
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '商品売買',
+        difficulty: 'standard',
+        patternTag: '数値ランダム：前払金充当仕入',
+        prompt: `かねて注文していた商品¥${fmt(total)}を仕入れ、注文時に支払っていた手付金¥${fmt(deposit)}を充当し、残額は掛けとした。`,
+        debit: [{ account: '仕入', amount: total }],
+        credit: [
+          { account: '前払金', amount: deposit },
+          { account: '買掛金', amount: creditAmt },
+        ],
+        accountOptions: opts('前払金', '前受金', '仮払金', '支払手形'),
+        summary: '仕入総額を借方「仕入」、手付金を貸方「前払金」、残額を「買掛金」とします。',
+        explanationSteps: [
+          `借方「仕入 ${fmt(total)}」。`,
+          `手付金の充当：貸方「前払金 ${fmt(deposit)}」。`,
+          `残額 ${fmt(total)} − ${fmt(deposit)} = ${fmt(creditAmt)} を貸方「買掛金」。`,
+        ],
+        points: 3,
+      };
+    },
+  },
+  {
+    id: 'dyn-21',
+    topic: '消費税',
+    difficulty: 'standard',
+    label: '消費税・税抜方式（仕入／売上）',
+    generate: (rng, instanceId) => {
+      const isSale = rng() >= 0.5;
+      const base = pick(rng, [80000, 100000, 120000, 150000, 200000, 250000]);
+      const tax = Math.round(base * 0.1);
+      const gross = base + tax;
+      if (isSale) {
+        return {
+          id: instanceId,
+          targetYear: YEAR,
+          version: V,
+          section: 'q1',
+          topic: '消費税',
+          difficulty: 'standard',
+          patternTag: '数値ランダム：消費税・税抜売上',
+          prompt: `税抜方式を採用している当社は、商品¥${fmt(base)}（税抜・消費税率10%）を売り上げ、代金（税込）は掛けとした。`,
+          debit: [{ account: '売掛金', amount: gross }],
+          credit: [
+            { account: '売上', amount: base },
+            { account: '仮受消費税', amount: tax },
+          ],
+          accountOptions: opts('仮受消費税', '仮払消費税', '租税公課', '未払消費税'),
+          summary: '税抜方式の売上は本体価格を「売上」、10%の消費税を「仮受消費税」に分けます。',
+          explanationSteps: [
+            `消費税額：${fmt(base)} × 10% = ${fmt(tax)}円。`,
+            `税込売掛金：${fmt(gross)}円（借方「売掛金」）。`,
+            `貸方「売上 ${fmt(base)}」「仮受消費税 ${fmt(tax)}」。`,
+          ],
+          points: 3,
+        };
+      }
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '消費税',
+        difficulty: 'standard',
+        patternTag: '数値ランダム：消費税・税抜仕入',
+        prompt: `税抜方式を採用している当社は、商品¥${fmt(base)}（税抜・消費税率10%）を仕入れ、代金（税込）は掛けとした。`,
+        debit: [
+          { account: '仕入', amount: base },
+          { account: '仮払消費税', amount: tax },
+        ],
+        credit: [{ account: '買掛金', amount: gross }],
+        accountOptions: opts('仮払消費税', '仮受消費税', '租税公課', '未払消費税'),
+        summary: '税抜方式の仕入は本体価格を「仕入」、10%の消費税を「仮払消費税」に分けます。',
+        explanationSteps: [
+          `消費税額：${fmt(base)} × 10% = ${fmt(tax)}円。`,
+          `借方「仕入 ${fmt(base)}」「仮払消費税 ${fmt(tax)}」。`,
+          `税込買掛金：${fmt(gross)}円（貸方「買掛金」）。`,
+        ],
+        points: 3,
+      };
+    },
+  },
+  {
+    id: 'dyn-22',
+    topic: '債権・債務',
+    difficulty: 'standard',
+    label: '仮払金の精算（返金／追加支給）',
+    generate: (rng, instanceId) => {
+      const advance = pick(rng, [30000, 40000, 50000, 60000, 80000]);
+      const diff = pick(rng, [3000, 4500, 6000, 8000, 12000]);
+      const isRefund = rng() >= 0.5;
+      const actual = isRefund ? advance - diff : advance + diff;
+      if (isRefund) {
+        return {
+          id: instanceId,
+          targetYear: YEAR,
+          version: V,
+          section: 'q1',
+          topic: '債権・債務',
+          difficulty: 'standard',
+          patternTag: '数値ランダム：仮払金精算（返金）',
+          prompt: `出張から帰社した従業員から、旅費の実費が¥${fmt(actual)}であった旨の報告を受けた。先に¥${fmt(advance)}を仮払いしており、残額¥${fmt(diff)}を現金で受け取った。`,
+          debit: [
+            { account: '旅費交通費', amount: actual },
+            { account: '現金', amount: diff },
+          ],
+          credit: [{ account: '仮払金', amount: advance }],
+          accountOptions: opts('仮払金', '旅費交通費', '立替金', '仮受金'),
+          summary: '実費を「旅費交通費」、返還額を「現金」とし、仮払金を全額取り崩します。',
+          explanationSteps: [
+            `借方「旅費交通費 ${fmt(actual)}」「現金 ${fmt(diff)}」。`,
+            `仮払金の解消：貸方「仮払金 ${fmt(advance)}」。`,
+          ],
+          points: 3,
+        };
+      }
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '債権・債務',
+        difficulty: 'standard',
+        patternTag: '数値ランダム：仮払金精算（追加支給）',
+        prompt: `出張から帰社した従業員から、旅費の実費が¥${fmt(actual)}であった旨の報告を受けた。先に¥${fmt(advance)}を仮払いしており、不足分¥${fmt(diff)}を現金で支給した。`,
+        debit: [{ account: '旅費交通費', amount: actual }],
+        credit: [
+          { account: '仮払金', amount: advance },
+          { account: '現金', amount: diff },
+        ],
+        accountOptions: opts('仮払金', '旅費交通費', '立替金', '未払金'),
+        summary: '実費全額を「旅費交通費」に計上し、仮払金を取り崩したうえで不足分を現金支給します。',
+        explanationSteps: [
+          `借方「旅費交通費 ${fmt(actual)}」。`,
+          `仮払金の解消：貸方「仮払金 ${fmt(advance)}」。`,
+          `不足分の支給：貸方「現金 ${fmt(diff)}」。`,
+        ],
+        points: 3,
+      };
+    },
+  },
 ];
 
 export function isDynamicQuestionId(id: string): boolean {

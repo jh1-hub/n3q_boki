@@ -238,7 +238,7 @@ export const JOURNAL_QUESTIONS_PACK4: JournalQuestion[] = [
     topic: '現金預金',
     difficulty: 'standard',
     patternTag: '現金過不足（期中の過剰発見）',
-    prompt: '現金の実査を行ったところ、実際有高¥124,000に対し帳簿残高は¥121,500であり、差額の原因は不明であった。',
+    prompt: '期中に現金の実査を行ったところ、実際有高¥124,000に対し帳簿残高は¥121,500であり、差額の原因は不明であった。',
     debit: [{ account: '現金', amount: 2500 }],
     credit: [{ account: '現金過不足', amount: 2500 }],
     accountOptions: opts('現金過不足', '雑益', '雑損', '仮受金'),
@@ -614,7 +614,7 @@ export const JOURNAL_QUESTIONS_PACK4: JournalQuestion[] = [
     topic: '固定資産',
     difficulty: 'advanced',
     patternTag: '固定資産の期中売却（売却益）',
-    prompt: '取得原価¥600,000、前期末までの減価償却累計額¥300,000の備品を、当期首から6か月経過後に¥260,000で売却し、代金は翌月末に受け取ることとした（耐用年数5年、残存価額ゼロ、定額法・間接法）。',
+    prompt: '取得原価¥600,000、前期末までの減価償却累計額¥300,000の備品を、当期首から6か月経過後に¥260,000で売却し、代金は翌月末に受け取ることとした（耐用年数5年、残存価額ゼロ、定額法・間接法）。なお、当期首から売却日までの減価償却費は月割で計上する。',
     debit: [
       { account: '備品減価償却累計額', amount: 300000 },
       { account: '減価償却費', amount: 60000 },

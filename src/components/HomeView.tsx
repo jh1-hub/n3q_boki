@@ -135,8 +135,8 @@ export const HomeView: React.FC<Props> = ({
                 {dailyDraft
                   ? '途中から再開できます'
                   : streak.dailyClearedToday
-                  ? 'もう1セット挑戦できます'
-                  : '3問正解でカード獲得'}
+                  ? '大問1のみ・もう1セット挑戦可'
+                  : '大問1のみ・3問正解でカード'}
               </p>
             </div>
             {/* 5-segment progress bar */}

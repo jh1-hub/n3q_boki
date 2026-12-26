@@ -291,10 +291,81 @@ export function buildTargetedFiveQueue(
 }
 
 /**
+ * 当座借越の記帳方針の定型文を除去したうえで決算整理判定を行う。
+ * （期中の一勘定制問題に含まれる「決算日に〜振り替えることとする」で誤除外しないため）
+ */
+function stripOverdraftPolicyClause(prompt: string): string {
+  return prompt.replace(
+    /(?:なお、)?記帳は、?期中は[^。]*決算日に[^。]*振り替えることとする。?/g,
+    ''
+  );
+}
+
+/**
+ * 「今日の仕訳5題」に出題してよい問題か（日商簿記3級 大問1の仕訳のみ）。
+ * 大問3で問われる決算整理仕訳・決算振替仕訳は除外し、期中取引・訂正仕訳・
+ * 配当/増資・期首の再振替仕訳など大問1で出題される仕訳に限定する。
+ */
+export function isDailyQ1Eligible(q: {
+  topic: string;
+  patternTag?: string;
+  prompt: string;
+}): boolean {
+  if (q.topic === '決算整理') return false;
+  const cleanedPrompt = stripOverdraftPolicyClause(q.prompt);
+  const text = `${cleanedPrompt} ${q.patternTag ?? ''}`;
+
+  // 翌期首の再振替仕訳は大問1で出題される期首取引のため残す
+  if (/再振替/.test(text)) return true;
+
+  // 決算整理・決算振替・期末評価・当期純損益振替は除外
+  if (
+    /決算整理|決算にあたり|決算日|決算時|決算につき|決算において|決算振替|期末にあたり|期末商品|期首商品|期末実地棚卸|期末残高に対して|し・くり|くり・し|当期純利益|当期純損失|損益勘定/.test(
+      text
+    )
+  ) {
+    return false;
+  }
+
+  // 貸倒引当金の設定・戻入（決算整理）を除外（期中の貸倒損失・償却債権取立益は残す）
+  if (
+    q.topic === '貸倒引当金' &&
+    /差額補充|洗替|引当金を設定|引当金を計上|戻入|貸倒引当金繰入/.test(text)
+  ) {
+    return false;
+  }
+
+  // 経過勘定の見越・繰延（決算整理）を除外（再振替は上で許可済み）
+  if (q.topic === '経過勘定・再振替') return false;
+
+  // 期末の減価償却費計上（決算整理）を除外（期中の固定資産売却・処分等は残す）
+  if (
+    q.topic === '固定資産' &&
+    /減価償却/.test(text) &&
+    !/売却|処分|買い替え|除却|下取り/.test(text)
+  ) {
+    return false;
+  }
+
+  // 仮払消費税・仮受消費税の相殺確定／仮払法人税等との確定相殺（決算整理）を除外
+  if (
+    /仮払消費税.*仮受消費税|仮受消費税.*仮払消費税|仮払法人税等/.test(
+      cleanedPrompt
+    ) &&
+    !/中間納付.*支払|中間納付.*納付/.test(cleanedPrompt) &&
+    /確定|相殺/.test(text)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * 今日の仕訳5題:
- * 第1問（仕訳）から5題を自動配合。
- * 復習期限が到来している仕訳問題を優先しつつ、未出題の静的問題を優先して
- * 全334問を満遍なく回りやすくする。直近10題の正答率に応じて難易度を調整する。
+ * 日商簿記3級の大問1で出題される仕訳のみ（大問3の決算整理・決算振替仕訳は除外）から5題を自動配合。
+ * 復習期限が到来している大問1の仕訳問題を優先しつつ、未出題の静的問題を優先して満遍なく回りやすくする。
+ * 直近10題の正答率に応じて難易度を調整する。
  */
 export function buildDailyFiveJournalQueue(
   attempts: AttemptRecord[],
@@ -303,6 +374,11 @@ export function buildDailyFiveJournalQueue(
 ): { section: 'q1'; id: string }[] {
   const now = Date.now();
   const todayKey = getLocalDateKey(now);
+  const eligibleStatic = JOURNAL_QUESTIONS.filter(isDailyQ1Eligible);
+  const eligibleDynamicTemplates = DYNAMIC_JOURNAL_TEMPLATES.filter((t) =>
+    isDailyQ1Eligible(t.generate(() => 0.5, 'check'))
+  );
+
   const dueIds = new Set(
     reviewQueue
       .filter((r) => r.section === 'q1' && r.nextReviewAt <= now)
@@ -327,9 +403,9 @@ export function buildDailyFiveJournalQueue(
   // Exclude just-finished session items first so "別の新しく5題" always feels fresh
   const withoutExcluded =
     excludeIds && excludeIds.size > 0
-      ? JOURNAL_QUESTIONS.filter((q) => !excludeIds.has(q.id))
-      : JOURNAL_QUESTIONS;
-  const basePool = withoutExcluded.length >= 5 ? withoutExcluded : JOURNAL_QUESTIONS;
+      ? eligibleStatic.filter((q) => !excludeIds.has(q.id))
+      : eligibleStatic;
+  const basePool = withoutExcluded.length >= 5 ? withoutExcluded : eligibleStatic;
 
   // Prefer questions not yet solved today (still keep due reviews available)
   const freshPool = basePool.filter(
@@ -337,29 +413,29 @@ export function buildDailyFiveJournalQueue(
   );
   const pool = freshPool.length >= 5 ? freshPool : basePool;
 
-  // Pick 2 fresh dynamic random-number calculation questions (preferring templates not just seen today)
+  // Pick 2 fresh Q1-only dynamic random-number calculation questions
   const excludedTemplateIds = new Set(
     Array.from(excludeIds ?? []).map((id) => id.split('~')[0])
   );
-  const unseenTodayTemplates = DYNAMIC_JOURNAL_TEMPLATES.filter(
+  const unseenTodayTemplates = eligibleDynamicTemplates.filter(
     (t) => !excludedTemplateIds.has(t.id) && !todayDynamicTemplates.has(t.id)
   );
-  const eligibleTemplates = DYNAMIC_JOURNAL_TEMPLATES.filter(
+  const candidateTemplates = eligibleDynamicTemplates.filter(
     (t) => !excludedTemplateIds.has(t.id)
   );
   const tplPool =
     unseenTodayTemplates.length >= 2
       ? unseenTodayTemplates
-      : eligibleTemplates.length >= 2
-      ? eligibleTemplates
-      : DYNAMIC_JOURNAL_TEMPLATES;
+      : candidateTemplates.length >= 2
+      ? candidateTemplates
+      : eligibleDynamicTemplates;
   const shuffledTpls = [...tplPool].sort(() => Math.random() - 0.5);
   const dynamicPicked = shuffledTpls.slice(0, 2).map((t) => ({
     section: 'q1' as const,
     id: createDynamicInstanceId(t.id),
   }));
 
-  // Pick remaining 3 from static pool:
+  // Pick remaining 3 from static Q1 pool:
   // 1) Up to 1 due review item (so daily practice balances review + fresh discovery)
   // 2) Unattempted static items first (using difficulty weighting)
   // 3) Least-recently-attempted items as fallback once pool is exhausted
@@ -383,7 +459,6 @@ export function buildDailyFiveJournalQueue(
     if (unattemptedPool.length >= remainingNeeded) {
       pickedStatic.push(...weightedPick(unattemptedPool, remainingNeeded, weights, new Set()));
     } else {
-      // Take all remaining unattempted first, then fill with least-recently-attempted
       pickedStatic.push(...unattemptedPool);
       for (const q of unattemptedPool) usedIds.add(q.id);
       const stillNeeded = staticCount - pickedStatic.length;

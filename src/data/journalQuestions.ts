@@ -8,6 +8,7 @@ import { JOURNAL_QUESTIONS_PACK7 } from './journalQuestionsPack7';
 import { JOURNAL_QUESTIONS_PACK8 } from './journalQuestionsPack8';
 import { JOURNAL_QUESTIONS_PACK9 } from './journalQuestionsPack9';
 import { JOURNAL_QUESTIONS_PACK10 } from './journalQuestionsPack10';
+import { JOURNAL_QUESTIONS_PACK11 } from './journalQuestionsPack11';
 import { isDynamicQuestionId, resolveDynamicQuestion } from './dynamicJournalTemplates';
 
 const V = '1.0.0';
@@ -689,7 +690,7 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
     section: 'q1',
     topic: '固定資産',
     difficulty: 'advanced',
-    prompt: '×6年9月30日に、期首（×6年4月1日）における減価償却累計額が¥360,000の車両運搬具（取得原価¥900,000、残存価額¥0、耐用年数5年、定額法・間接法）を¥420,000で売却し、代金は月末受け取りとした。',
+    prompt: '×6年9月30日に、期首（×6年4月1日）における減価償却累計額が¥360,000の車両運搬具（取得原価¥900,000、残存価額¥0、耐用年数5年、定額法・間接法）を¥420,000で売却し、代金は月末受け取りとした。なお、会計期間は4月1日〜3月31日であり、当期首から売却日までの減価償却費は月割で計上する。',
     debit: [
       { account: '車両運搬具減価償却累計額', amount: 360000 },
       { account: '減価償却費', amount: 90000 },
@@ -1013,6 +1014,7 @@ export const JOURNAL_QUESTIONS: JournalQuestion[] = [
   ...JOURNAL_QUESTIONS_PACK8,
   ...JOURNAL_QUESTIONS_PACK9,
   ...JOURNAL_QUESTIONS_PACK10,
+  ...JOURNAL_QUESTIONS_PACK11,
 ].map((q) => ({
   ...q,
   topic: normalizeQ1Topic(q.topic),
