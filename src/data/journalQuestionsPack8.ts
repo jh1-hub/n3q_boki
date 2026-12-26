@@ -204,7 +204,7 @@ export const JOURNAL_QUESTIONS_PACK8: JournalQuestion[] = [
     section: 'q1',
     topic: '商品売買',
     difficulty: 'standard',
-    prompt: 'クレジット売掛金¥194,000が信販会社から普通預金口座に振り込まれた。',
+    prompt: 'クレジット売掛金¥194,000が信販会社から普通預金口座に振り込まれた（信販会社への手数料は販売時に計上済み）。',
     debit: [{ account: '普通預金', amount: 194000 }],
     credit: [{ account: 'クレジット売掛金', amount: 194000 }],
     accountOptions: opts('クレジット売掛金', '支払手数料', '売掛金', '受取手数料'),

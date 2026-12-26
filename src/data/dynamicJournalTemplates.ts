@@ -122,7 +122,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '商品売買',
         difficulty: 'standard',
         patternTag: '数値ランダム：クレジット売上',
-        prompt: `商品¥${fmt(sales)}をクレジットカード払いで販売した。信販会社への決済手数料は販売代金の${ratePct}%である。`,
+        prompt: `商品¥${fmt(sales)}をクレジットカード払いで販売した。信販会社への決済手数料は販売代金の${ratePct}%であり、販売時に計上する。`,
         debit: [
           { account: 'クレジット売掛金', amount: net },
           { account: '支払手数料', amount: fee },
@@ -446,7 +446,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '経過勘定・再振替',
         difficulty: 'standard',
         patternTag: '数値ランダム：前払保険料',
-        prompt: `決算（3月31日）において、${info.payMonth}月1日に向こう1年分の保険料¥${fmt(annual)}を支払っていたことが判明した。翌期分の繰延仕訳を行いなさい。`,
+        prompt: `決算（3月31日）において、${info.payMonth}月1日に向こう1年分の保険料¥${fmt(annual)}を支払い、全額を支払保険料として処理していた。翌期分の繰延仕訳を行いなさい。`,
         debit: [{ account: '前払保険料', amount: prepaid }],
         credit: [{ account: '支払保険料', amount: prepaid }],
         accountOptions: opts('前払保険料', '支払保険料', '未払保険料', '前受収益'),
@@ -479,7 +479,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '経過勘定・再振替',
         difficulty: 'standard',
         patternTag: '数値ランダム：未払利息',
-        prompt: `決算（3月31日）において、借入金（元本¥${fmt(principal)}、年利${ratePct}%、直前の利払日は${lastPayMonth}月末・後払い）の当期分利息を見越計上する。`,
+        prompt: `決算（3月31日）において、借入金（元本¥${fmt(principal)}、年利${ratePct}%、直前の利払日は${lastPayMonth}月末・後払い）の当期分利息を見越計上する。なお、利息は月割りで計算する。`,
         debit: [{ account: '支払利息', amount: interest }],
         credit: [{ account: '未払利息', amount: interest }],
         accountOptions: opts('未払利息', '支払利息', '未収利息', '前払費用'),
@@ -631,7 +631,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '税金・純資産',
         difficulty: 'advanced',
         patternTag: '数値ランダム：利益準備金',
-        prompt: `株主総会で、繰越利益剰余金から配当金¥${fmt(dividend)}を支払うこと、および会社法所定の利益準備金を積み立てることが決議された（資本金¥${fmt(capital)}、既存の準備金合計¥${fmt(existingReserve)}）。`,
+        prompt: `株主総会で、繰越利益剰余金から配当金¥${fmt(dividend)}を支払うこと、および会社法の規定に基づく最低限の利益準備金を積み立てることが決議された（資本金¥${fmt(capital)}、既存の準備金合計¥${fmt(existingReserve)}）。`,
         debit: [{ account: '繰越利益剰余金', amount: total }],
         credit: [
           { account: '未払配当金', amount: dividend },
@@ -932,6 +932,113 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
           `借方「旅費交通費 ${fmt(actual)}」。`,
           `仮払金の解消：貸方「仮払金 ${fmt(advance)}」。`,
           `不足分の支給：貸方「現金 ${fmt(diff)}」。`,
+        ],
+        points: 3,
+      };
+    },
+  },
+  {
+    id: 'dyn-23',
+    topic: '商品売買',
+    difficulty: 'standard',
+    label: '前受金充当＋掛け売上',
+    generate: (rng, instanceId) => {
+      const total = pick(rng, [240000, 300000, 360000, 450000, 520000]);
+      const deposit = pick(rng, [60000, 80000, 100000, 120000]);
+      const ar = total - deposit;
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '商品売買',
+        difficulty: 'standard',
+        patternTag: '数値ランダム：前受金充当売上',
+        prompt: `商品¥${fmt(total)}を売り上げ、注文時に受け取っていた内金¥${fmt(deposit)}を充当し、残額は掛けとした。`,
+        debit: [
+          { account: '前受金', amount: deposit },
+          { account: '売掛金', amount: ar },
+        ],
+        credit: [{ account: '売上', amount: total }],
+        accountOptions: opts('前受金', '前払金', '仮受金', '受取手形'),
+        summary: '内金（前受金）を取り崩し、残額を売掛金として計上します。',
+        explanationSteps: [
+          `売上総額：貸方「売上 ${fmt(total)}」。`,
+          `内金の充当：借方「前受金 ${fmt(deposit)}」。`,
+          `残額 ${fmt(total)} − ${fmt(deposit)} = ${fmt(ar)} を借方「売掛金」。`,
+        ],
+        points: 3,
+      };
+    },
+  },
+  {
+    id: 'dyn-24',
+    topic: '固定資産',
+    difficulty: 'standard',
+    label: '備品購入＋付随費用（未払金）',
+    generate: (rng, instanceId) => {
+      const price = pick(rng, [180000, 240000, 320000, 450000]);
+      const fee = pick(rng, [12000, 15000, 20000, 30000]);
+      const total = price + fee;
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '固定資産',
+        difficulty: 'standard',
+        patternTag: '数値ランダム：備品購入・付随費用',
+        prompt: `事務用の備品¥${fmt(price)}を購入し、据付・搬入費¥${fmt(fee)}とともに翌月末に支払うこととした。`,
+        debit: [{ account: '備品', amount: total }],
+        credit: [{ account: '未払金', amount: total }],
+        accountOptions: opts('備品', '未払金', '支払手数料', '消耗品費'),
+        summary: '据付・搬入費は取得原価に含め、商品以外の後払いは「未払金」とします。',
+        explanationSteps: [
+          `取得原価：${fmt(price)} ＋ ${fmt(fee)} = ${fmt(total)}円（借方「備品」）。`,
+          `商品以外の掛購入：貸方「未払金 ${fmt(total)}」。`,
+        ],
+        points: 3,
+      };
+    },
+  },
+  {
+    id: 'dyn-25',
+    topic: '現金預金',
+    difficulty: 'standard',
+    label: '小口現金の報告（同時／後日補給）',
+    generate: (rng, instanceId) => {
+      const travel = pick(rng, [2400, 3200, 4500, 5600]);
+      const post = pick(rng, [1200, 1800, 2500, 3000]);
+      const supply = pick(rng, [1500, 2000, 3400, 4200]);
+      const total = travel + post + supply;
+      const immediate = rng() >= 0.5;
+      const creditAcc = immediate ? '当座預金' : '小口現金';
+      return {
+        id: instanceId,
+        targetYear: YEAR,
+        version: V,
+        section: 'q1',
+        topic: '現金預金',
+        difficulty: 'standard',
+        patternTag: immediate ? '数値ランダム：小口現金（同時補給）' : '数値ランダム：小口現金（後日補給）',
+        prompt: immediate
+          ? `定額資金前渡法を採用している当社において、小口現金係から電車代¥${fmt(travel)}・郵便切手代¥${fmt(post)}・事務用文具代¥${fmt(supply)}の支払報告を受け、ただちに同額を小切手を振り出して補給した（切手は通信費、文具は購入時に消耗品費として処理）。`
+          : `定額資金前渡法を採用している当社において、小口現金係から電車代¥${fmt(travel)}・郵便切手代¥${fmt(post)}・事務用文具代¥${fmt(supply)}の支払報告を受けた（補給は後日行う。切手は通信費、文具は購入時に消耗品費として処理）。`,
+        debit: [
+          { account: '旅費交通費', amount: travel },
+          { account: '通信費', amount: post },
+          { account: '消耗品費', amount: supply },
+        ],
+        credit: [{ account: creditAcc, amount: total }],
+        accountOptions: opts('小口現金', '旅費交通費', '通信費', '消耗品費'),
+        summary: immediate
+          ? '報告と補給を同時に行ったため、貸方は小切手振出の「当座預金」とします。'
+          : '報告のみで補給は後日行うため、貸方は「小口現金」とします。',
+        explanationSteps: [
+          `借方：旅費交通費 ${fmt(travel)}、通信費 ${fmt(post)}、消耗品費 ${fmt(supply)}。`,
+          immediate
+            ? `ただちに小切手で補給したため、貸方「当座預金 ${fmt(total)}」。`
+            : `補給は後日のため、貸方「小口現金 ${fmt(total)}」。`,
         ],
         points: 3,
       };

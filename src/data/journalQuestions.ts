@@ -9,6 +9,7 @@ import { JOURNAL_QUESTIONS_PACK8 } from './journalQuestionsPack8';
 import { JOURNAL_QUESTIONS_PACK9 } from './journalQuestionsPack9';
 import { JOURNAL_QUESTIONS_PACK10 } from './journalQuestionsPack10';
 import { JOURNAL_QUESTIONS_PACK11 } from './journalQuestionsPack11';
+import { JOURNAL_QUESTIONS_PACK12 } from './journalQuestionsPack12';
 import { isDynamicQuestionId, resolveDynamicQuestion } from './dynamicJournalTemplates';
 
 const V = '1.0.0';
@@ -303,7 +304,7 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
     section: 'q1',
     topic: '商品売買',
     difficulty: 'basic',
-    prompt: '商品¥100,000をクレジットカード払いの条件で販売した。なお、信販会社への手数料は販売代金の3%とする。',
+    prompt: '商品¥100,000をクレジットカード払いの条件で販売した。なお、信販会社への手数料は販売代金の3%とし、販売時に計上する。',
     debit: [
       { account: 'クレジット売掛金', amount: 97000 },
       { account: '支払手数料', amount: 3000 },
@@ -669,7 +670,7 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
     section: 'q1',
     topic: '経過勘定',
     difficulty: 'standard',
-    prompt: '決算日（×7年3月31日）にあたり、×7年1月1日に借り入れた¥1,000,000（年利率3.6%、利息は半年ごとに後払い）の未払利息を見越計上する。',
+    prompt: '決算日（×7年3月31日）にあたり、×7年1月1日に借り入れた¥1,000,000（年利率3.6%、利息は半年ごとに後払い）の未払利息を見越計上する。なお、利息は月割りで計算する。',
     debit: [{ account: '支払利息', amount: 9000 }],
     credit: [{ account: '未払利息', amount: 9000 }],
     accountOptions: opts('支払利息', '未払利息', '前払費用', '未収利息'),
@@ -812,7 +813,7 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
     section: 'q1',
     topic: '経過勘定',
     difficulty: 'advanced',
-    prompt: '決算日（×7年3月31日）にあたり、×6年10月1日に貸し付けた¥800,000（年利率2.4%、利息は1年後に一括受取）の未収利息を見越計上する。',
+    prompt: '決算日（×7年3月31日）にあたり、×6年10月1日に貸し付けた¥800,000（年利率2.4%、利息は1年後に一括受取）の未収利息を見越計上する。なお、利息は月割りで計算する。',
     debit: [{ account: '未収利息', amount: 9600 }],
     credit: [{ account: '受取利息', amount: 9600 }],
     accountOptions: opts('未収利息', '受取利息', '未収収益', '前受収益'),
@@ -1015,6 +1016,7 @@ export const JOURNAL_QUESTIONS: JournalQuestion[] = [
   ...JOURNAL_QUESTIONS_PACK9,
   ...JOURNAL_QUESTIONS_PACK10,
   ...JOURNAL_QUESTIONS_PACK11,
+  ...JOURNAL_QUESTIONS_PACK12,
 ].map((q) => ({
   ...q,
   topic: normalizeQ1Topic(q.topic),

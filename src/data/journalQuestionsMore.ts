@@ -114,7 +114,7 @@ export const JOURNAL_QUESTIONS_MORE: JournalQuestion[] = [
     topic: '商品売買',
     difficulty: 'standard',
     patternTag: 'クレジット売掛金の入金',
-    prompt: '信販会社から、先月のクレジット売上にかかるクレジット売掛金¥194,000が普通預金に振り込まれた。',
+    prompt: '信販会社から、先月のクレジット売上にかかるクレジット売掛金¥194,000が普通預金口座に振り込まれた（信販会社への手数料は販売時に計上済み）。',
     debit: [{ account: '普通預金', amount: 194000 }],
     credit: [{ account: 'クレジット売掛金', amount: 194000 }],
     accountOptions: opts('クレジット売掛金', '支払手数料', '未収入金', '受取手形'),

@@ -454,7 +454,7 @@ export const JOURNAL_QUESTIONS_PACK9: JournalQuestion[] = [
     topic: '商品売買',
     difficulty: 'standard',
     patternTag: '前受金＋クレジット売掛金',
-    prompt: '商品¥150,000を販売し、注文時に受け取っていた手付金¥30,000を充当し、残額はクレジットカード払いとした。なお、信販会社への手数料はカード利用額の4%である。',
+    prompt: '商品¥150,000を販売し、注文時に受け取っていた手付金¥30,000を充当し、残額はクレジットカード払いとした。なお、信販会社への手数料はカード利用額の4%とし、販売時に計上する。',
     debit: [
       { account: '前受金', amount: 30000 },
       { account: 'クレジット売掛金', amount: 115200 },
