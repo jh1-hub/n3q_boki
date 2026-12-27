@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
 import { FIXED_MOCK_EXAMS } from '../data/mockExams';
+import { getAdjustingEntries } from '../data/q3AdjustingEntries';
 import { Q2_FULL_SETS, Q3_FULL_SETS } from '../data/tableUnits';
 import type {
   AppSettings,
@@ -224,13 +225,28 @@ export const MockExamActiveView: React.FC<{
   const q3Unit = useMemo(() => Q3_FULL_SETS.find((u) => u.id === draft.q3Id)!, [draft.q3Id]);
 
   const submitExam = (currentDraft: MockExamDraft) => {
-    const q1Score = q1List.reduce((sum, q) => {
-      return sum + gradeJournalQuestion(q, currentDraft.q1Answers[q.id]).earnedPoints;
-    }, 0);
-    const q2Score = gradeTableUnit(q2Unit, currentDraft.q2Answer).earnedPoints;
-    const q3Score = gradeTableUnit(q3Unit, currentDraft.q3Answer).earnedPoints;
+    const q1Graded = q1List.map((q) => ({
+      id: q.id,
+      res: gradeJournalQuestion(q, currentDraft.q1Answers[q.id]),
+    }));
+    const q1Score = q1Graded.reduce((sum, item) => sum + item.res.earnedPoints, 0);
+    const wrongQ1Ids = q1Graded.filter((item) => !item.res.isCorrect).map((item) => item.id);
+
+    const q2Graded = gradeTableUnit(q2Unit, currentDraft.q2Answer);
+    const q2Score = q2Graded.earnedPoints;
+    const q2WrongBlankIds = q2Unit.blanks
+      .filter((b) => !q2Graded.blankResults[b.id]?.isCorrect)
+      .map((b) => b.id);
+
+    const q3Graded = gradeTableUnit(q3Unit, currentDraft.q3Answer);
+    const q3Score = q3Graded.earnedPoints;
+    const q3WrongBlankIds = q3Unit.blanks
+      .filter((b) => !q3Graded.blankResults[b.id]?.isCorrect)
+      .map((b) => b.id);
+
     const totalScore = q1Score + q2Score + q3Score;
     const elapsed = Math.min(EXAM_DURATION_SEC, Math.max(1, EXAM_DURATION_SEC - currentDraft.remainingSec));
+    const sectionTimeSec = currentDraft.sectionTimeSec;
 
     onFinish({
       record: {
@@ -248,6 +264,10 @@ export const MockExamActiveView: React.FC<{
         q1Ids: currentDraft.q1Ids,
         q2Id: currentDraft.q2Id,
         q3Id: currentDraft.q3Id,
+        ...(sectionTimeSec ? { sectionTimeSec } : {}),
+        wrongQ1Ids,
+        q2WrongBlankIds,
+        q3WrongBlankIds,
       },
       q1Answers: currentDraft.q1Answers,
       q2Answer: currentDraft.q2Answer,
@@ -255,18 +275,28 @@ export const MockExamActiveView: React.FC<{
     });
   };
 
-  // Countdown timer
+  // Countdown timer + per-section time tracking
   useEffect(() => {
     const id = window.setInterval(() => {
+      const prevSec = draft.sectionTimeSec ?? { q1: 0, q2: 0, q3: 0 };
+      const nextSectionTime =
+        sectionTab === 'q1' || sectionTab === 'q2' || sectionTab === 'q3'
+          ? { ...prevSec, [sectionTab]: prevSec[sectionTab] + 1 }
+          : prevSec;
+
       if (draft.remainingSec <= 1) {
         window.clearInterval(id);
-        submitExam({ ...draft, remainingSec: 0 });
+        submitExam({ ...draft, remainingSec: 0, sectionTimeSec: nextSectionTime });
         return;
       }
-      onSaveDraft({ ...draft, remainingSec: draft.remainingSec - 1 });
+      onSaveDraft({
+        ...draft,
+        remainingSec: draft.remainingSec - 1,
+        sectionTimeSec: nextSectionTime,
+      });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [draft]);
+  }, [draft, sectionTab]);
 
   const mins = Math.floor(draft.remainingSec / 60);
   const secs = draft.remainingSec % 60;
@@ -812,7 +842,8 @@ export const MockResultView: React.FC<{
   payload: ExamFinishPayload;
   onBackHome: () => void;
   onViewHistory: () => void;
-}> = ({ payload, onBackHome, onViewHistory }) => {
+  onRetryWrong?: (queue: { section: 'q1' | 'q2' | 'q3'; id: string }[]) => void;
+}> = ({ payload, onBackHome, onViewHistory, onRetryWrong }) => {
   const [openQ1, setOpenQ1] = useState(false);
   const [openQ2, setOpenQ2] = useState(false);
   const [openQ3, setOpenQ3] = useState(false);
@@ -827,8 +858,17 @@ export const MockResultView: React.FC<{
   const q2Res = gradeTableUnit(q2Unit, payload.q2Answer);
   const q3Res = gradeTableUnit(q3Unit, payload.q3Answer);
 
+  const wrongQueue: { section: 'q1' | 'q2' | 'q3'; id: string }[] = [
+    ...q1List
+      .filter((q) => !gradeJournalQuestion(q, payload.q1Answers[q.id]).isCorrect)
+      .map((q) => ({ section: 'q1' as const, id: q.id })),
+    ...(!q2Res.isCorrect ? [{ section: 'q2' as const, id: q2Unit.id }] : []),
+    ...(!q3Res.isCorrect ? [{ section: 'q3' as const, id: q3Unit.id }] : []),
+  ];
+
   const mins = Math.floor(record.durationSec / 60);
   const secs = record.durationSec % 60;
+  const fmtSec = (sec: number) => `${Math.floor(sec / 60)}分${String(sec % 60).padStart(2, '0')}秒`;
 
   return (
     <div className="space-y-6 fade-in-fast">
@@ -869,11 +909,30 @@ export const MockResultView: React.FC<{
         <h2 className="text-sm font-semibold text-slate-900">大問別スコア（2027年度新配点）</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { label: '第1問 仕訳', score: record.q1Score, max: 45 },
-            { label: '第2問 帳簿', score: record.q2Score, max: 25 },
-            { label: '第3問 決算', score: record.q3Score, max: 30 },
+            {
+              label: '第1問 仕訳',
+              score: record.q1Score,
+              max: 45,
+              timeSec: record.sectionTimeSec?.q1,
+              targetMin: 15,
+            },
+            {
+              label: '第2問 帳簿',
+              score: record.q2Score,
+              max: 25,
+              timeSec: record.sectionTimeSec?.q2,
+              targetMin: 15,
+            },
+            {
+              label: '第3問 決算',
+              score: record.q3Score,
+              max: 30,
+              timeSec: record.sectionTimeSec?.q3,
+              targetMin: 30,
+            },
           ].map((row) => {
             const pct = Math.round((row.score / row.max) * 100);
+            const overBudget = row.timeSec !== undefined && row.timeSec > row.targetMin * 60;
             return (
               <div key={row.label} className="space-y-1.5">
                 <div className="flex justify-between text-xs">
@@ -888,10 +947,18 @@ export const MockResultView: React.FC<{
                     style={{ width: `${pct}%` }}
                   />
                 </div>
+                {row.timeSec !== undefined && (
+                  <p className={`text-[11px] font-mono tabular-nums ${overBudget ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
+                    時間 {fmtSec(row.timeSec)}（目安 {row.targetMin}分）
+                  </p>
+                )}
               </div>
             );
           })}
         </div>
+        <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+          この模試の解答・学習時間は履歴と復習リストへ自動で反映されています。
+        </p>
       </section>
 
       {/* Expandable detailed explanations */}
@@ -985,27 +1052,77 @@ export const MockResultView: React.FC<{
             {openQ3 ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
           </button>
           {openQ3 && (
-            <div className="px-5 pb-4 divide-y divide-slate-100 text-xs">
-              {q3Unit.blanks.map((b) => {
-                const br = q3Res.blankResults[b.id];
+            <div className="px-5 pb-4 space-y-3 text-xs">
+              {(() => {
+                const entries = getAdjustingEntries(q3Unit.id);
+                if (!entries || entries.length === 0) return null;
                 return (
-                  <div key={b.id} className="py-2.5 space-y-0.5">
-                    <p className="font-semibold text-slate-900">
-                      {br.isCorrect ? '○ ' : '× '}
-                      {b.label}（{b.points}点）
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <p className="px-3 py-2 text-[11px] font-semibold text-slate-800 bg-slate-50 border-b border-slate-200">
+                      決算整理仕訳の答え合わせ
                     </p>
-                    <p className="text-slate-600">
-                      正答：{b.inputType === 'number' ? formatNumber(b.answer) : b.answer} — {b.explanation}
-                    </p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-50/70 text-slate-500">
+                            <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200 whitespace-nowrap">項目</th>
+                            <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">借方</th>
+                            <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">貸方</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-slate-800">
+                          {entries.map((entry, idx) => (
+                            <tr key={idx}>
+                              <td className="px-2.5 py-1.5 text-slate-500 whitespace-nowrap align-top">{entry.label}</td>
+                              <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
+                                {entry.debit.map((l, i) => (
+                                  <div key={i} className="whitespace-nowrap">{l.account} {formatNumber(l.amount)}</div>
+                                ))}
+                              </td>
+                              <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
+                                {entry.credit.map((l, i) => (
+                                  <div key={i} className="whitespace-nowrap">{l.account} {formatNumber(l.amount)}</div>
+                                ))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 );
-              })}
+              })()}
+              <div className="divide-y divide-slate-100">
+                {q3Unit.blanks.map((b) => {
+                  const br = q3Res.blankResults[b.id];
+                  return (
+                    <div key={b.id} className="py-2.5 space-y-0.5">
+                      <p className="font-semibold text-slate-900">
+                        {br.isCorrect ? '○ ' : '× '}
+                        {b.label}（{b.points}点）
+                      </p>
+                      <p className="text-slate-600">
+                        正答：{b.inputType === 'number' ? formatNumber(b.answer) : b.answer} — {b.explanation}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2.5 justify-end">
+        {onRetryWrong && wrongQueue.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onRetryWrong(wrongQueue)}
+            className="min-h-[46px] px-5 rounded-xl bg-[#0F766E] text-white text-sm font-semibold hover:bg-teal-800"
+          >
+            間違えた問題だけ解き直す（{wrongQueue.length}問）
+          </button>
+        )}
         <button
           type="button"
           onClick={onViewHistory}

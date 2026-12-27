@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { CARD_MAP } from '../data/cardCatalog';
 import { resolveJournalQuestion } from '../data/journalQuestions';
+import { getAdjustingEntries } from '../data/q3AdjustingEntries';
 import { resolveTableUnit } from '../data/tableUnits';
 import type {
   AttemptRecord,
@@ -534,6 +535,9 @@ export const StudyRunnerView: React.FC<Props> = ({
       }
     } else if (currentTable && tAns) {
       const res = gradeTableUnit(currentTable, tAns);
+      const wrongBlankIds = currentTable.blanks
+        .filter((b) => !res.blankResults[b.id]?.isCorrect)
+        .map((b) => b.id);
       onRecordAttempt({
         id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         questionId: currentTable.id,
@@ -546,6 +550,7 @@ export const StudyRunnerView: React.FC<Props> = ({
         mode: session.mode,
         timestamp: Date.now(),
         durationSec,
+        wrongBlankIds,
       });
       nextResults = [
         ...results,
@@ -798,6 +803,45 @@ export const StudyRunnerView: React.FC<Props> = ({
 
             {showDetail && (
               <div className="pt-2 border-t border-current/15 space-y-2.5 text-xs leading-relaxed">
+                {currentTable && (() => {
+                  const entries = getAdjustingEntries(currentTable.id);
+                  if (!entries || entries.length === 0) return null;
+                  return (
+                    <div className="rounded-xl bg-white/85 border border-current/15 overflow-hidden">
+                      <p className="px-3 py-2 text-[11px] font-semibold text-slate-800 bg-slate-50 border-b border-slate-200">
+                        決算整理仕訳の答え合わせ
+                      </p>
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-[11px]">
+                          <thead>
+                            <tr className="bg-slate-50/70 text-slate-500">
+                              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200 whitespace-nowrap">項目</th>
+                              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">借方</th>
+                              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">貸方</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-slate-800">
+                            {entries.map((entry, idx) => (
+                              <tr key={idx}>
+                                <td className="px-2.5 py-1.5 text-slate-500 whitespace-nowrap align-top">{entry.label}</td>
+                                <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
+                                  {entry.debit.map((l, i) => (
+                                    <div key={i} className="whitespace-nowrap">{l.account} {formatNumber(l.amount)}</div>
+                                  ))}
+                                </td>
+                                <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
+                                  {entry.credit.map((l, i) => (
+                                    <div key={i} className="whitespace-nowrap">{l.account} {formatNumber(l.amount)}</div>
+                                  ))}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <ul className="space-y-1.5 list-disc list-inside">
                   {currentMeta.explanationSteps.map((st, idx) => (
                     <li key={idx}>{st}</li>

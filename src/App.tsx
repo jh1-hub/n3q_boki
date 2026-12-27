@@ -20,6 +20,7 @@ import {
 import { OfflineIndicator } from './components/PWAControls';
 import { type StudySession, StudyRunnerView } from './components/StudyRunnerView';
 import { TopicsView } from './components/TopicsView';
+import { JOURNAL_QUESTIONS } from './data/journalQuestions';
 import { Q2_FULL_SETS, Q3_FULL_SETS } from './data/tableUnits';
 import type {
   AppSettings,
@@ -49,7 +50,11 @@ import {
   saveReviewItem,
   saveSettings,
 } from './utils/db';
-import { emptyTableAnswer } from './utils/scoring';
+import {
+  emptyTableAnswer,
+  gradeJournalQuestion,
+  gradeTableUnit,
+} from './utils/scoring';
 import {
   buildDailyFiveJournalQueue,
   buildQuickOneJournalQueue,
@@ -322,6 +327,7 @@ export default function App() {
       flagged: {},
       remainingSec: 60 * 60,
       startedAt: Date.now(),
+      sectionTimeSec: { q1: 0, q2: 0, q3: 0 },
     };
     setExamDraft(draft);
     saveExamDraft(draft).catch(() => {});
@@ -340,11 +346,129 @@ export default function App() {
     saveExamDraft(null).catch(() => {});
     setMockExams((prev) => [payload.record, ...prev]);
     saveMockExam(payload.record).catch(() => {});
+
+    // Sync Q1/Q2/Q3 results and elapsed time into attempts + spaced review queue
+    const { record } = payload;
+    const now = record.completedAt;
+    const secTime = record.sectionTimeSec;
+    const hasSectionTime = secTime && secTime.q1 + secTime.q2 + secTime.q3 > 0;
+    const q1TotalSec = hasSectionTime ? secTime.q1 : Math.round(record.durationSec * 0.25);
+    const q2TotalSec = hasSectionTime ? secTime.q2 : Math.round(record.durationSec * 0.25);
+    const q3TotalSec = hasSectionTime
+      ? secTime.q3
+      : Math.max(1, record.durationSec - q1TotalSec - q2TotalSec);
+
+    const q1Items = record.q1Ids
+      .map((id) => JOURNAL_QUESTIONS.find((q) => q.id === id))
+      .filter((q): q is NonNullable<typeof q> => !!q);
+    const q1PerSec = q1Items.length > 0 ? Math.max(0, Math.round(q1TotalSec / q1Items.length)) : 0;
+
+    const newAttempts: AttemptRecord[] = q1Items.map((q, idx) => {
+      const res = gradeJournalQuestion(q, payload.q1Answers[q.id]);
+      return {
+        id: `exam-att-${now}-q1-${idx}-${q.id}`,
+        questionId: q.id,
+        section: 'q1',
+        topic: q.topic,
+        difficulty: q.difficulty,
+        isCorrect: res.isCorrect,
+        earnedPoints: res.earnedPoints,
+        maxPoints: res.maxPoints,
+        mode: 'exam',
+        timestamp: now,
+        durationSec: idx === q1Items.length - 1
+          ? Math.max(0, q1TotalSec - q1PerSec * (q1Items.length - 1))
+          : q1PerSec,
+      };
+    });
+
+    const q2Unit = Q2_FULL_SETS.find((u) => u.id === record.q2Id);
+    if (q2Unit) {
+      const res = gradeTableUnit(q2Unit, payload.q2Answer);
+      const wrongBlankIds = q2Unit.blanks
+        .filter((b) => !res.blankResults[b.id]?.isCorrect)
+        .map((b) => b.id);
+      newAttempts.push({
+        id: `exam-att-${now}-q2-${q2Unit.id}`,
+        questionId: q2Unit.id,
+        section: 'q2',
+        topic: q2Unit.topic,
+        difficulty: q2Unit.difficulty,
+        isCorrect: res.isCorrect,
+        earnedPoints: res.earnedPoints,
+        maxPoints: res.maxPoints,
+        mode: 'exam',
+        timestamp: now,
+        durationSec: q2TotalSec,
+        wrongBlankIds,
+      });
+    }
+
+    const q3Unit = Q3_FULL_SETS.find((u) => u.id === record.q3Id);
+    if (q3Unit) {
+      const res = gradeTableUnit(q3Unit, payload.q3Answer);
+      const wrongBlankIds = q3Unit.blanks
+        .filter((b) => !res.blankResults[b.id]?.isCorrect)
+        .map((b) => b.id);
+      newAttempts.push({
+        id: `exam-att-${now}-q3-${q3Unit.id}`,
+        questionId: q3Unit.id,
+        section: 'q3',
+        topic: q3Unit.topic,
+        difficulty: q3Unit.difficulty,
+        isCorrect: res.isCorrect,
+        earnedPoints: res.earnedPoints,
+        maxPoints: res.maxPoints,
+        mode: 'exam',
+        timestamp: now,
+        durationSec: q3TotalSec,
+        wrongBlankIds,
+      });
+    }
+
+    if (newAttempts.length > 0) {
+      setAttempts((prev) => [...prev, ...newAttempts]);
+      for (const att of newAttempts) {
+        saveAttempt(att).catch(() => {});
+      }
+      setReviewQueue((prev) => {
+        const map = new Map(prev.map((r) => [r.questionId, r]));
+        for (const att of newAttempts) {
+          const nextItem = computeNextReviewItem(
+            map.get(att.questionId),
+            att.questionId,
+            att.section,
+            att.topic,
+            att.isCorrect,
+            att.timestamp
+          );
+          map.set(att.questionId, nextItem);
+          saveReviewItem(nextItem).catch(() => {});
+        }
+        return Array.from(map.values());
+      });
+    }
+
     setExamResult(payload);
     setCalcOpen(false);
     setView('mock-result');
     window.scrollTo({ top: 0 });
   }, []);
+
+  const handleRetryMockWrong = useCallback(
+    (queue: { section: SectionType; id: string }[], title = '模試の間違い解き直し') => {
+      if (queue.length === 0) return;
+      setStudySession({
+        sessionKey: `mock-retry-${Date.now()}`,
+        title,
+        mode: 'review',
+        queue,
+      });
+      setView('study');
+      window.scrollTo({ top: 0 });
+    },
+    []
+  );
 
   const handleRestoreBackup = useCallback(async (payload: BackupPayload) => {
     await restoreFromBackup(payload);
@@ -501,6 +625,7 @@ export default function App() {
             payload={examResult}
             onBackHome={() => navigate('home')}
             onViewHistory={() => navigate('history')}
+            onRetryWrong={handleRetryMockWrong}
           />
         )}
 
@@ -513,6 +638,7 @@ export default function App() {
             cardCollection={cardCollection}
             onUpdateSettings={handleUpdateSettings}
             onStartReview={handleStartReview}
+            onRetryMockWrong={handleRetryMockWrong}
             onRestoreBackup={handleRestoreBackup}
             onResetAll={handleResetAll}
           />

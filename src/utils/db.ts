@@ -39,6 +39,7 @@ export interface MockExamDraft {
   flagged: Record<string, boolean>;
   remainingSec: number;
   startedAt: number;
+  sectionTimeSec?: { q1: number; q2: number; q3: number };
 }
 
 export interface DailyJournalDraft {

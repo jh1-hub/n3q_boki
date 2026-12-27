@@ -51,6 +51,12 @@ export interface TableRow {
   highlight?: 'total' | 'subtotal' | 'header';
 }
 
+export interface AdjustingEntry {
+  label: string;
+  debit: { account: string; amount: number }[];
+  credit: { account: string; amount: number }[];
+}
+
 export interface TableUnit {
   id: string;
   targetYear: number;
@@ -103,6 +109,7 @@ export interface AttemptRecord {
   mode: 'today' | 'quick' | 'topic' | 'review' | 'exam';
   timestamp: number;
   durationSec?: number;
+  wrongBlankIds?: string[];
 }
 
 export interface ReviewItem {
@@ -132,6 +139,10 @@ export interface MockExamRecord {
   q1Ids: string[];
   q2Id: string;
   q3Id: string;
+  sectionTimeSec?: { q1: number; q2: number; q3: number };
+  wrongQ1Ids?: string[];
+  q2WrongBlankIds?: string[];
+  q3WrongBlankIds?: string[];
 }
 
 export type QuestionFontSize = 'sm' | 'md' | 'lg';

@@ -9,6 +9,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
+import { Q2_FULL_SETS, Q3_FULL_SETS } from '../data/tableUnits';
 import type {
   AppSettings,
   AttemptRecord,
@@ -18,6 +20,7 @@ import type {
   ReviewItem,
 } from '../types';
 import { buildBackupPayload, validateAndParseBackup } from '../utils/db';
+import { formatNumber } from '../utils/scoring';
 import {
   computeDailyActivitySeries,
   computeHistoryDayLogs,
@@ -25,6 +28,7 @@ import {
   computeMonthlyActivitySeries,
   computeOverallStudyStats,
   computeSectionAccuracy,
+  computeTableBlankWeaknessStats,
   computeWeeklyActivitySeries,
   computeWeeklySummary,
   formatStudyDuration,
@@ -41,6 +45,7 @@ interface Props {
   cardCollection: Record<string, CardOwnedRecord>;
   onUpdateSettings: (next: AppSettings) => void;
   onStartReview: () => void;
+  onRetryMockWrong?: (queue: { section: 'q1' | 'q2' | 'q3'; id: string }[], title?: string) => void;
   onRestoreBackup: (payload: BackupPayload) => Promise<void>;
   onResetAll: () => Promise<void>;
 }
@@ -57,6 +62,7 @@ export const HistoryView: React.FC<Props> = ({
   cardCollection,
   onUpdateSettings,
   onStartReview,
+  onRetryMockWrong,
   onRestoreBackup,
   onResetAll,
 }) => {
@@ -71,6 +77,7 @@ export const HistoryView: React.FC<Props> = ({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [monthFilter, setMonthFilter] = useState<string>('all');
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
+  const [expandedMockId, setExpandedMockId] = useState<string | null>(null);
   const [visibleDayLimit, setVisibleDayLimit] = useState(14);
 
   const now = Date.now();
@@ -92,6 +99,10 @@ export const HistoryView: React.FC<Props> = ({
   const weekly = useMemo(
     () => computeWeeklySummary(attempts, mockExams, now),
     [attempts, mockExams, now]
+  );
+  const blankWeakness = useMemo(
+    () => computeTableBlankWeaknessStats(attempts, mockExams),
+    [attempts, mockExams]
   );
 
   const series = useMemo(() => {
@@ -891,6 +902,88 @@ export const HistoryView: React.FC<Props> = ({
         </div>
       </section>
 
+      {/* Q2/Q3 Blank-Level Topic Weakness Analytics */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              第2・第3問 空欄テーマ別 弱点分析
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              演習・模試で解いた空欄を「貸倒引当金」「経過勘定」「減価償却」などテーマ別に集計します。
+            </p>
+          </div>
+          {blankWeakness.totalBlanks > 0 && (
+            <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+              {blankWeakness.totalBlanks}空欄（誤答 {blankWeakness.totalWrong}）
+            </span>
+          )}
+        </div>
+
+        {blankWeakness.stats.length === 0 ? (
+          <p className="py-4 text-center text-xs text-slate-500">
+            まだ空欄別の集計データがありません。第2・第3問の演習や模擬試験を解くと、ここに弱点テーマが表示されます。
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {blankWeakness.stats.map((item) => {
+              const barColor =
+                item.rate < 50
+                  ? 'bg-rose-500'
+                  : item.rate < 70
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-600';
+              const rateColor =
+                item.rate < 50
+                  ? 'text-rose-700'
+                  : item.rate < 70
+                  ? 'text-amber-700'
+                  : 'text-emerald-700';
+              return (
+                <div
+                  key={item.topic}
+                  className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4"
+                >
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-medium text-slate-900 truncate">
+                        {item.topic}
+                      </span>
+                      <div className="flex items-baseline gap-2 shrink-0">
+                        <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                          誤答 {item.wrong}/{item.total}
+                        </span>
+                        <span className={`font-mono tabular-nums text-sm font-bold ${rateColor}`}>
+                          {item.rate}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${item.rate}%` }}
+                      />
+                    </div>
+                  </div>
+                  {onRetryMockWrong && item.practiceQueue.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRetryMockWrong(item.practiceQueue, `弱点克服：${item.topic}`)
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[#0F766E] text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap shrink-0 self-start sm:self-center"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>解き直す（{item.practiceQueue.length}問）</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Mock Exam Score Trend SVG Chart */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex items-baseline justify-between">
@@ -998,29 +1091,147 @@ export const HistoryView: React.FC<Props> = ({
             </div>
 
             <div className="divide-y divide-slate-100 text-xs">
-              {mockExams.slice(0, 6).map((ex) => (
-                <div key={ex.id} className="py-2.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-900 truncate">{ex.title}</p>
-                    <p className="text-slate-500 mt-0.5">
-                      {formatFullDate(ex.completedAt)} · 第1問 {ex.q1Score}/45 · 第2問{' '}
-                      {ex.q2Score}/25 · 第3問 {ex.q3Score}/30
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-mono tabular-nums text-sm font-bold text-slate-900">
-                      {ex.totalScore}点
-                    </span>
-                    <span
-                      className={`block font-semibold ${
-                        ex.passed ? 'text-emerald-700' : 'text-rose-700'
-                      }`}
+              {mockExams.slice(0, 8).map((ex) => {
+                const isOpen = expandedMockId === ex.id;
+                const q2Unit = Q2_FULL_SETS.find((u) => u.id === ex.q2Id);
+                const q3Unit = Q3_FULL_SETS.find((u) => u.id === ex.q3Id);
+                const wrongQ1List = (ex.wrongQ1Ids ?? [])
+                  .map((id) => JOURNAL_QUESTIONS.find((q) => q.id === id))
+                  .filter((q): q is NonNullable<typeof q> => !!q);
+                const q2MissedBlanks =
+                  q2Unit && ex.q2WrongBlankIds
+                    ? q2Unit.blanks.filter((b) => ex.q2WrongBlankIds!.includes(b.id))
+                    : [];
+                const q3MissedBlanks =
+                  q3Unit && ex.q3WrongBlankIds
+                    ? q3Unit.blanks.filter((b) => ex.q3WrongBlankIds!.includes(b.id))
+                    : [];
+                const retryQueue: { section: 'q1' | 'q2' | 'q3'; id: string }[] = [
+                  ...(ex.wrongQ1Ids ?? []).map((id) => ({ section: 'q1' as const, id })),
+                  ...(ex.q2Score < 25 && q2Unit ? [{ section: 'q2' as const, id: q2Unit.id }] : []),
+                  ...(ex.q3Score < 30 && q3Unit ? [{ section: 'q3' as const, id: q3Unit.id }] : []),
+                ];
+                const fmtSec = (s: number) =>
+                  `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
+                return (
+                  <div key={ex.id} className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedMockId(isOpen ? null : ex.id)}
+                      className="w-full py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50/70 rounded-lg px-1 transition-colors"
                     >
-                      {ex.passed ? '合格' : '不合格'}
-                    </span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-900 truncate">{ex.title}</p>
+                        <p className="text-slate-500 mt-0.5">
+                          {formatFullDate(ex.completedAt)} · 第1問 {ex.q1Score}/45 · 第2問{' '}
+                          {ex.q2Score}/25 · 第3問 {ex.q3Score}/30
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <span className="font-mono tabular-nums text-sm font-bold text-slate-900">
+                            {ex.totalScore}点
+                          </span>
+                          <span
+                            className={`block font-semibold ${
+                              ex.passed ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {ex.passed ? '合格' : '不合格'}
+                          </span>
+                        </div>
+                        {isOpen ? (
+                          <ChevronUp className="w-4 h-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-400" />
+                        )}
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div className="mt-1.5 mb-2 mx-1 rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+                        {ex.sectionTimeSec && (
+                          <p className="text-[11px] text-slate-600 font-mono tabular-nums">
+                            時間配分：第1問 {fmtSec(ex.sectionTimeSec.q1)} ／ 第2問{' '}
+                            {fmtSec(ex.sectionTimeSec.q2)} ／ 第3問 {fmtSec(ex.sectionTimeSec.q3)}
+                          </p>
+                        )}
+
+                        {wrongQ1List.length > 0 && (
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-semibold text-slate-800">
+                              第1問で落とした仕訳（{wrongQ1List.length}問）
+                            </p>
+                            <div className="space-y-1.5">
+                              {wrongQ1List.map((q) => (
+                                <div key={q.id} className="rounded-lg bg-white border border-slate-200 p-2 space-y-0.5">
+                                  <p className="font-medium text-slate-900">
+                                    {q.topic}：{q.prompt.slice(0, 42)}
+                                    {q.prompt.length > 42 ? '…' : ''}
+                                  </p>
+                                  <p className="text-[11px] font-mono tabular-nums text-slate-600">
+                                    正答：{q.debit.map((l) => `${l.account} ${formatNumber(l.amount)}`).join('・')} ／{' '}
+                                    {q.credit.map((l) => `${l.account} ${formatNumber(l.amount)}`).join('・')}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {(q2MissedBlanks.length > 0 || q3MissedBlanks.length > 0) && (
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-semibold text-slate-800">
+                              第2・3問で落とした空欄
+                            </p>
+                            <div className="rounded-lg bg-white border border-slate-200 p-2 space-y-1 text-[11px] text-slate-700">
+                              {q2MissedBlanks.map((b) => (
+                                <p key={`q2-${b.id}`}>
+                                  第2問 {b.label}：
+                                  <span className="font-mono tabular-nums font-semibold">
+                                    {b.inputType === 'number' ? formatNumber(b.answer) : b.answer}
+                                  </span>
+                                </p>
+                              ))}
+                              {q3MissedBlanks.map((b) => (
+                                <p key={`q3-${b.id}`}>
+                                  第3問 {b.label}：
+                                  <span className="font-mono tabular-nums font-semibold">
+                                    {b.inputType === 'number' ? formatNumber(b.answer) : b.answer}
+                                  </span>
+                                </p>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {ex.wrongQ1Ids === undefined && (
+                          <p className="text-[11px] text-slate-500">
+                            ※この更新より前の模試記録のため、第1問の誤答詳細は保存されていません。
+                          </p>
+                        )}
+
+                        {ex.wrongQ1Ids !== undefined && retryQueue.length === 0 && (
+                          <p className="text-[11px] font-semibold text-emerald-700">
+                            全問正解（満点）でした！
+                          </p>
+                        )}
+
+                        {onRetryMockWrong && retryQueue.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onRetryMockWrong(retryQueue)}
+                            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[#0F766E] text-white text-xs font-semibold hover:bg-teal-800"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>間違えた問題を解き直す（{retryQueue.length}問）</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

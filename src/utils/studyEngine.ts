@@ -3,7 +3,7 @@ import {
   DYNAMIC_JOURNAL_TEMPLATES,
 } from '../data/dynamicJournalTemplates';
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
-import { Q2_FULL_SETS, Q3_FULL_SETS } from '../data/tableUnits';
+import { Q2_FULL_SETS, Q3_FULL_SETS, resolveTableUnit } from '../data/tableUnits';
 import type {
   AttemptRecord,
   Difficulty,
@@ -11,6 +11,8 @@ import type {
   MockExamSet,
   ReviewItem,
   SectionType,
+  TableBlank,
+  TableUnit,
 } from '../types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -297,7 +299,7 @@ export function computeWeeklySummary(
     weekTotalCount += 1;
     if (a.isCorrect) weekCorrectCount += 1;
     if (a.section === 'q1') weekQ1Count += 1;
-    if (typeof a.durationSec === 'number' && a.durationSec > 0) {
+    if (a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0) {
       weekDurationSec += Math.min(600, Math.round(a.durationSec));
     }
   }
@@ -383,7 +385,7 @@ export function computeOverallStudyStats(
     totalCount += 1;
     if (a.isCorrect) totalCorrect += 1;
     const dur =
-      typeof a.durationSec === 'number' && a.durationSec > 0
+      a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0
         ? Math.min(600, Math.round(a.durationSec))
         : 0;
     if (dur > 0) trackedDurationAttempts += 1;
@@ -504,7 +506,7 @@ export function computeDailyActivitySeries(
     if (a.section === 'q1') pt.q1Count += 1;
     else if (a.section === 'q2') pt.q2Count += 1;
     else pt.q3Count += 1;
-    if (typeof a.durationSec === 'number' && a.durationSec > 0) {
+    if (a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0) {
       pt.durationSec += Math.min(600, Math.round(a.durationSec));
     }
   }
@@ -579,7 +581,7 @@ export function computeWeeklyActivitySeries(
     if (a.section === 'q1') pt.q1Count += 1;
     else if (a.section === 'q2') pt.q2Count += 1;
     else pt.q3Count += 1;
-    if (typeof a.durationSec === 'number' && a.durationSec > 0) {
+    if (a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0) {
       pt.durationSec += Math.min(600, Math.round(a.durationSec));
     }
   }
@@ -644,7 +646,7 @@ export function computeMonthlyActivitySeries(
     if (a.section === 'q1') pt.q1Count += 1;
     else if (a.section === 'q2') pt.q2Count += 1;
     else pt.q3Count += 1;
-    if (typeof a.durationSec === 'number' && a.durationSec > 0) {
+    if (a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0) {
       pt.durationSec += Math.min(600, Math.round(a.durationSec));
     }
   }
@@ -737,7 +739,7 @@ export function computeHistoryDayLogs(
     if (a.section === 'q1') day.q1Count += 1;
     else if (a.section === 'q2') day.q2Count += 1;
     else day.q3Count += 1;
-    if (typeof a.durationSec === 'number' && a.durationSec > 0) {
+    if (a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0) {
       day.durationSec += Math.min(600, Math.round(a.durationSec));
     }
     const tp = day.topicMap.get(a.topic) ?? { count: 0, correct: 0 };
@@ -1228,4 +1230,143 @@ export function generateRandomMockExam(pastMockExams: MockExamRecord[] = []): Mo
     q2Id: q2Set.id,
     q3Id: q3Set.id,
   };
+}
+
+export interface TableBlankWeaknessStat {
+  topic: string;
+  total: number;
+  correct: number;
+  wrong: number;
+  rate: number;
+  practiceQueue: { section: 'q2' | 'q3'; id: string }[];
+}
+
+export function classifyTableBlankTopic(
+  unit: Pick<TableUnit, 'section' | 'topic' | 'title'>,
+  blank: Pick<TableBlank, 'label' | 'prompt' | 'answer'>
+): string {
+  const ansText = typeof blank.answer === 'string' ? blank.answer : '';
+  const text = `${blank.label} ${blank.prompt} ${ansText}`;
+  const unitCtx = `${unit.topic} ${unit.title}`;
+
+  // 1. 税金・法定福利費 (check before 経過勘定 so 未払法人税等 / 未払消費税 don't collide with 未払)
+  if (/法人税|消費税|租税公課|法定福利費/.test(text)) {
+    return '税金・法定福利費';
+  }
+  // 2. 貸倒引当金
+  if (/貸倒|償却債権取立益|売掛金（控除後）|売上債権（控除後）|売掛金純額/.test(text)) {
+    return '貸倒引当金';
+  }
+  // 3. 減価償却・固定資産
+  if (/減価償却|累計額|帳簿価額|売却損|売却益|建物（控除後）|備品（控除後）|車両/.test(text) || (/固定資産台帳/.test(unitCtx) && !/補助簿/.test(text))) {
+    return '減価償却・固定資産';
+  }
+  // 4. 経過勘定 (前払・未払・前受・未収・繰延・再振替)
+  if (/前払|未払|前受|未収|繰延|再振替|受取家賃|支払家賃|支払保険料|受取利息|支払利息|受取手数料/.test(text)) {
+    return '経過勘定';
+  }
+  // 5. 売上原価・棚卸
+  if (/売上原価|繰越商品|期末棚卸|仕入|純売上高|払出金額|商品有高帳|先入先出|移動平均/.test(text) || (/商品有高帳|売上帳|仕入帳/.test(unitCtx) && !/補助簿/.test(text))) {
+    return '売上原価・棚卸';
+  }
+  // 6. 利益・純資産
+  if (/当期純利益|繰越利益剰余金|資本金|資本準備金|利益準備金|純資産/.test(text)) {
+    return '利益・純資産';
+  }
+  // 7. 現金・預金・貯蔵品・費用科目
+  if (/現金過不足|雑損|雑益|当座借越|当座預金|小口現金|補給額|貯蔵品|消耗品|通信費|旅費交通費|発送費|給料/.test(text) || (/小口現金|当座預金/.test(unitCtx) && !/補助簿/.test(text))) {
+    return '現金・預金・貯蔵品';
+  }
+  // 8. 理論・表示区分
+  if (/試算表の種類|発見できない誤り|精算表の記入欄|振替先|区分に表示|表示方法|表示科目/.test(text) || /理論/.test(unitCtx)) {
+    return '理論・表示区分';
+  }
+  // 9. 補助簿・伝票・帳簿記入
+  if (/補助簿|伝票|次月繰越|次期繰越|相手科目|残高/.test(text) || /補助簿|伝票/.test(unitCtx)) {
+    return '補助簿・伝票・帳簿';
+  }
+  return unit.section === 'q2' ? '補助簿・伝票・帳簿' : 'その他決算整理';
+}
+
+export function computeTableBlankWeaknessStats(
+  attempts: AttemptRecord[],
+  mockExams: MockExamRecord[]
+): { stats: TableBlankWeaknessStat[]; totalBlanks: number; totalWrong: number } {
+  const seenKeys = new Set<string>();
+  const agg = new Map<
+    string,
+    { total: number; correct: number; wrong: number; wrongUnits: Map<string, { section: 'q2' | 'q3'; id: string; count: number }> }
+  >();
+
+  const recordUnit = (
+    unitId: string,
+    section: 'q2' | 'q3',
+    wrongBlankIds: string[],
+    dedupeKey: string
+  ) => {
+    if (seenKeys.has(dedupeKey)) return;
+    const unit = resolveTableUnit(unitId);
+    if (!unit) return;
+    seenKeys.add(dedupeKey);
+    const wrongSet = new Set(wrongBlankIds);
+    for (const blank of unit.blanks) {
+      const topic = classifyTableBlankTopic(unit, blank);
+      let entry = agg.get(topic);
+      if (!entry) {
+        entry = { total: 0, correct: 0, wrong: 0, wrongUnits: new Map() };
+        agg.set(topic, entry);
+      }
+      entry.total += 1;
+      if (wrongSet.has(blank.id)) {
+        entry.wrong += 1;
+        const unitKey = `${section}:${unit.id}`;
+        const prevUnit = entry.wrongUnits.get(unitKey);
+        entry.wrongUnits.set(unitKey, {
+          section,
+          id: unit.id,
+          count: (prevUnit?.count ?? 0) + 1,
+        });
+      } else {
+        entry.correct += 1;
+      }
+    }
+  };
+
+  for (const ex of mockExams) {
+    if (Array.isArray(ex.q2WrongBlankIds)) {
+      recordUnit(ex.q2Id, 'q2', ex.q2WrongBlankIds, `${ex.completedAt}:q2:${ex.q2Id}`);
+    }
+    if (Array.isArray(ex.q3WrongBlankIds)) {
+      recordUnit(ex.q3Id, 'q3', ex.q3WrongBlankIds, `${ex.completedAt}:q3:${ex.q3Id}`);
+    }
+  }
+
+  for (const a of attempts) {
+    if (a.section === 'q1' || !Array.isArray(a.wrongBlankIds)) continue;
+    recordUnit(a.questionId, a.section, a.wrongBlankIds, `${a.timestamp}:${a.section}:${a.questionId}`);
+  }
+
+  let totalBlanks = 0;
+  let totalWrong = 0;
+  const stats: TableBlankWeaknessStat[] = [];
+
+  for (const [topic, s] of agg.entries()) {
+    totalBlanks += s.total;
+    totalWrong += s.wrong;
+    const practiceQueue = Array.from(s.wrongUnits.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3)
+      .map(({ section, id }) => ({ section, id }));
+    stats.push({
+      topic,
+      total: s.total,
+      correct: s.correct,
+      wrong: s.wrong,
+      rate: s.total > 0 ? Math.round((s.correct / s.total) * 100) : 0,
+      practiceQueue,
+    });
+  }
+
+  stats.sort((a, b) => a.rate - b.rate || b.wrong - a.wrong || b.total - a.total);
+  return { stats, totalBlanks, totalWrong };
 }
