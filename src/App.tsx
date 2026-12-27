@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
-  BookOpen,
   Calculator,
   ClipboardCheck,
   Home,
@@ -709,36 +708,23 @@ export default function App() {
         className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
         aria-label="メインナビゲーション"
       >
-        <div className="max-w-5xl mx-auto grid grid-cols-6 h-13 items-center">
+        <div className="max-w-5xl mx-auto grid grid-cols-5 h-13 items-center">
           {[
             { id: 'home' as const, label: 'ホーム', Icon: Home, onClick: () => navigate('home'), active: navActive('home') },
-            {
-              id: 'today' as const,
-              label: '5題',
-              Icon: BookOpen,
-              onClick: handleStartDaily,
-              active: view === 'study' && studySession?.mode === 'today',
-            },
             { id: 'topics' as const, label: '分野別', Icon: Layers, onClick: () => navigate('topics'), active: navActive('topics') },
             { id: 'mock-select' as const, label: '模試', Icon: ClipboardCheck, onClick: () => navigate('mock-select'), active: navActive('mock-select') },
             { id: 'history' as const, label: '履歴', Icon: BarChart3, onClick: () => navigate('history'), active: navActive('history') },
             { id: 'calc' as const, label: '電卓', Icon: Calculator, onClick: () => setCalcOpen((v) => !v), active: calcOpen },
           ].map(({ id, label, Icon, onClick, active }) =>
-            id === 'today' ? (
+            active ? (
               <div key={id} className="px-1 py-1 flex items-center justify-center">
                 <button
                   type="button"
                   onClick={onClick}
-                  className={`w-full min-h-[42px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.96] shadow-xs ${
-                    active
-                      ? 'bg-teal-800 text-white ring-2 ring-teal-300'
-                      : 'bg-[#0F766E] text-white hover:bg-teal-800'
-                  }`}
+                  className="w-full min-h-[42px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all active:scale-[0.96] shadow-xs bg-[#0F766E] text-white hover:bg-teal-800"
                 >
                   <Icon className="w-[18px] h-[18px]" />
-                  <span className="text-[10px] font-bold tracking-tight leading-none">
-                    {label}
-                  </span>
+                  <span className="text-[10px] font-bold tracking-tight leading-none">{label}</span>
                 </button>
               </div>
             ) : (
@@ -746,9 +732,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={onClick}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? 'text-[#1E3A8A]' : 'text-slate-500 hover:text-slate-800'
-                }`}
+                className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors text-slate-500 hover:text-slate-800"
               >
                 <Icon className="w-[18px] h-[18px]" />
                 <span className="text-[10px] font-medium tracking-tight leading-none">{label}</span>

@@ -108,6 +108,7 @@ export const StudyRunnerView: React.FC<Props> = ({
 }) => {
   const isDaily = session.mode === 'today';
   const isQuick = session.mode === 'quick';
+  const isTargeted = session.sessionKey.startsWith('targeted-');
   const draft = isDaily ? session.initialDraft : null;
   const sDraft = !isDaily ? session.initialStudyDraft : null;
   const [index, setIndex] = useState(() => {
@@ -252,7 +253,13 @@ export const StudyRunnerView: React.FC<Props> = ({
         cardCollection={cardCollection}
         soundEnabled={soundEnabled}
         onToggleSound={onToggleSound}
-        badgeText={isQuick ? 'サクッと一題 ボーナスカード' : undefined}
+        badgeText={
+          isTargeted
+            ? '全問正解ボーナスカード'
+            : isQuick
+            ? 'サクッと一題 ボーナスカード'
+            : undefined
+        }
         onAcceptCard={(cardId) => {
           onAwardCard(cardId);
           if (isQuick) {
@@ -333,7 +340,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               / {results.length} 正解（{rate}%）
             </span>
           </div>
-          {(isDaily || isQuick) && awardedCard && onOpenCards && (
+          {(isDaily || isQuick || isTargeted) && awardedCard && onOpenCards && (
             <button
               type="button"
               onClick={onOpenCards}
@@ -693,7 +700,12 @@ export const StudyRunnerView: React.FC<Props> = ({
       const correctCount = results.filter((r) => r.isCorrect).length;
       const shouldQuickReward =
         isQuick && (pendingQuickCardRef.current || quickCorrectCount >= 5);
-      if (((isDaily && correctCount >= 3) || shouldQuickReward) && !awardedCardId) {
+      const shouldTargetedReward =
+        isTargeted && results.length > 0 && correctCount === results.length;
+      if (
+        ((isDaily && correctCount >= 3) || shouldQuickReward || shouldTargetedReward) &&
+        !awardedCardId
+      ) {
         setShowGacha(true);
       } else {
         setFinished(true);

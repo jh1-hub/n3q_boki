@@ -373,7 +373,7 @@ export const HomeView: React.FC<Props> = ({
           </span>
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold truncate">
-              {weakTopic ? `苦手分野5題：${weakTopic.topic}` : '未出題の仕訳5題'}
+              {weakTopic ? `苦手分野3題：${weakTopic.topic}` : '未出題の仕訳3題'}
             </p>
             <p
               className={`text-[11px] truncate ${
@@ -382,7 +382,7 @@ export const HomeView: React.FC<Props> = ({
             >
               {weakTopic
                 ? `正答率 ${weakTopic.rate}%（誤答 ${weakTopic.wrong}回）を集中練習`
-                : 'まだ解いていない仕訳問題から5題を厳選'}
+                : 'まだ解いていない仕訳問題から3題を厳選'}
             </p>
           </div>
         </div>

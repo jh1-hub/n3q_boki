@@ -833,7 +833,7 @@ export function computeWeakestQ1Topic(
 }
 
 /**
- * 苦手トップ分野5題（履歴が足りない場合は未出題の仕訳5題を自動選出）
+ * 苦手トップ分野3題（履歴が足りない場合は未出題の仕訳3題を自動選出）
  */
 export function buildTargetedFiveQueue(
   attempts: AttemptRecord[],
@@ -879,7 +879,7 @@ export function buildTargetedFiveQueue(
       excludeIds && excludeIds.size > 0
         ? inTopicAll.filter((q) => !excludeIds.has(q.id))
         : inTopicAll;
-    const pool = inTopic.length >= 5 ? inTopic : inTopicAll;
+    const pool = inTopic.length >= 3 ? inTopic : inTopicAll;
 
     // Prioritize: due/last-wrong -> unattempted -> least-recently-attempted
     const wrongOrDue = shuffle(
@@ -898,7 +898,7 @@ export function buildTargetedFiveQueue(
     const picked: typeof pool = [];
     const seen = new Set<string>();
     for (const q of [...wrongOrDue, ...unattempted, ...olderAttempted]) {
-      if (picked.length >= 5) break;
+      if (picked.length >= 3) break;
       if (seen.has(q.id)) continue;
       seen.add(q.id);
       picked.push(q);
@@ -906,7 +906,7 @@ export function buildTargetedFiveQueue(
 
     return {
       kind: 'weak',
-      title: `苦手克服：${weak.topic} 5題`,
+      title: `苦手克服：${weak.topic} 3題`,
       topic: weak.topic,
       rate: weak.rate,
       queue: picked.map((q) => ({ section: 'q1' as const, id: q.id })),
@@ -918,16 +918,16 @@ export function buildTargetedFiveQueue(
     excludeIds && excludeIds.size > 0
       ? JOURNAL_QUESTIONS.filter((q) => !excludeIds.has(q.id))
       : JOURNAL_QUESTIONS;
-  const basePool = eligible.length >= 5 ? eligible : JOURNAL_QUESTIONS;
+  const basePool = eligible.length >= 3 ? eligible : JOURNAL_QUESTIONS;
   const unattempted = shuffle(basePool.filter((q) => !lastAttemptAt.has(q.id)));
   const olderAttempted = basePool
     .filter((q) => lastAttemptAt.has(q.id))
     .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
-  const picked = [...unattempted, ...olderAttempted].slice(0, 5);
+  const picked = [...unattempted, ...olderAttempted].slice(0, 3);
 
   return {
     kind: 'unattempted',
-    title: '未出題の仕訳5題',
+    title: '未出題の仕訳3題',
     topic: null,
     rate: null,
     queue: picked.map((q) => ({ section: 'q1' as const, id: q.id })),
