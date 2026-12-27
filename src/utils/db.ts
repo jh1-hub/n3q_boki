@@ -6,6 +6,7 @@ import type {
   JournalUserAnswer,
   MockExamRecord,
   ReviewItem,
+  ScoringScheme,
   SectionType,
   TableUserAnswer,
 } from '../types';
@@ -40,6 +41,9 @@ export interface MockExamDraft {
   flagged: Record<string, boolean>;
   remainingSec: number;
   startedAt: number;
+  endAt?: number;
+  paused?: boolean;
+  scoringScheme?: ScoringScheme;
   sectionTimeSec?: { q1: number; q2: number; q3: number };
 }
 
@@ -435,6 +439,10 @@ export function validateAndParseBackup(
           incomingSettings.quickCorrectCount >= 0
             ? Math.floor(incomingSettings.quickCorrectCount)
             : 0,
+        ...(incomingSettings.scoringScheme === 'current' ||
+        incomingSettings.scoringScheme === '2027'
+          ? { scoringScheme: incomingSettings.scoringScheme }
+          : {}),
       },
       cardCollection: validCardCollection,
     },

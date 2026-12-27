@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calculator,
@@ -8,6 +8,8 @@ import {
   ChevronUp,
   Clock,
   Flag,
+  Pause,
+  Play,
   Shuffle,
   XCircle,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ import type {
   MockExamRecord,
   MockExamSet,
   QuestionFontSize,
+  ScoringScheme,
   TableUserAnswer,
 } from '../types';
 import type { MockExamDraft } from '../utils/db';
@@ -33,6 +36,12 @@ import {
   gradeTableUnit,
   isJournalAnswered,
 } from '../utils/scoring';
+import {
+  getScoringSchemeWeights,
+  resolveScoringScheme,
+  scaleSectionScore,
+  SCORING_WEIGHTS,
+} from '../utils/scoringScheme';
 import { generateRandomMockExam } from '../utils/studyEngine';
 import { JournalEditor } from './JournalEditor';
 import { JournalMemoPad } from './JournalMemoPad';
@@ -49,6 +58,9 @@ export const MockSelectView: React.FC<{
   onResumeDraft: () => void;
   onStartExam: (set: MockExamSet, kind: 'fixed' | 'random') => void;
 }> = ({ settings, mockExams = [], onUpdateSettings, hasDraft, onResumeDraft, onStartExam }) => {
+  const activeScheme = resolveScoringScheme(settings);
+  const weights = getScoringSchemeWeights(activeScheme);
+
   const pastStyleExams = useMemo(
     () => FIXED_MOCK_EXAMS.filter((s) => s.category === 'past_style'),
     []
@@ -58,14 +70,53 @@ export const MockSelectView: React.FC<{
     []
   );
 
+  const handleSelectScheme = (scheme: ScoringScheme) => {
+    onUpdateSettings({ ...settings, scoringScheme: scheme });
+  };
+
   return (
     <div className="space-y-6 fade-in-fast">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900">CBT模擬試験</h1>
         <p className="text-xs text-slate-500 mt-1">
-          2027年4月以降の新配点（第1問45点 · 第2問25点 · 第3問30点 = 100点 / 70点合格 / 60分）
+          {weights.label}（第1問{weights.q1}点 · 第2問{weights.q2}点 · 第3問{weights.q3}点 = 100点 / 70点合格 / 60分）
         </p>
       </div>
+
+      {/* Scoring scheme selector */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-slate-900">採点配点の形式</p>
+          <div
+            className="grid grid-cols-2 rounded-lg bg-slate-100 p-1 gap-1"
+            role="group"
+            aria-label="配点形式の選択"
+          >
+            {(['current', '2027'] as const).map((scheme) => {
+              const info = SCORING_WEIGHTS[scheme];
+              const selected = activeScheme === scheme;
+              return (
+                <button
+                  key={scheme}
+                  type="button"
+                  onClick={() => handleSelectScheme(scheme)}
+                  aria-pressed={selected}
+                  className={`min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                    selected
+                      ? 'bg-[#1E3A8A] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {info.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="text-[11px] text-slate-500 leading-relaxed">
+          {weights.periodNote}。第2・3問の問題素材は共通（素点25点・30点）で、現行配点を選択時は自動的に20点・35点満点へ換算して採点します。
+        </p>
+      </section>
 
       {hasDraft && (
         <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -113,7 +164,7 @@ export const MockSelectView: React.FC<{
         </div>
         <button
           type="button"
-          onClick={() => onStartExam(generateRandomMockExam(mockExams), 'random')}
+          onClick={() => onStartExam(generateRandomMockExam(mockExams, activeScheme), 'random')}
           className="min-h-[46px] px-5 rounded-xl bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-blue-900 whitespace-nowrap shrink-0"
         >
           ランダム模試を開始
@@ -215,6 +266,10 @@ export const MockExamActiveView: React.FC<{
   const [q1Idx, setQ1Idx] = useState(0);
   const [showConfirmFinish, setShowConfirmFinish] = useState(false);
 
+  const scheme: ScoringScheme = draft.scoringScheme ?? '2027';
+  const weights = getScoringSchemeWeights(scheme);
+  const [isPaused, setIsPaused] = useState<boolean>(!!draft.paused);
+
   const q1List = useMemo(
     () =>
       draft.q1Ids
@@ -225,79 +280,179 @@ export const MockExamActiveView: React.FC<{
   const q2Unit = useMemo(() => Q2_FULL_SETS.find((u) => u.id === draft.q2Id)!, [draft.q2Id]);
   const q3Unit = useMemo(() => Q3_FULL_SETS.find((u) => u.id === draft.q3Id)!, [draft.q3Id]);
 
-  const submitExam = (currentDraft: MockExamDraft) => {
-    const q1Graded = q1List.map((q) => ({
-      id: q.id,
-      res: gradeJournalQuestion(q, currentDraft.q1Answers[q.id]),
-    }));
-    const q1Score = q1Graded.reduce((sum, item) => sum + item.res.earnedPoints, 0);
-    const wrongQ1Ids = q1Graded.filter((item) => !item.res.isCorrect).map((item) => item.id);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const sectionTabRef = useRef(sectionTab);
+  sectionTabRef.current = sectionTab;
+  const pausedRef = useRef(isPaused);
+  pausedRef.current = isPaused;
+  const submittedRef = useRef(false);
+  const lastTickAtRef = useRef<number>(Date.now());
+  const onSaveDraftRef = useRef(onSaveDraft);
+  onSaveDraftRef.current = onSaveDraft;
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
-    const q2Graded = gradeTableUnit(q2Unit, currentDraft.q2Answer);
-    const q2Score = q2Graded.earnedPoints;
-    const q2WrongBlankIds = q2Unit.blanks
-      .filter((b) => !q2Graded.blankResults[b.id]?.isCorrect)
-      .map((b) => b.id);
+  const submitExam = useCallback(
+    (currentDraft: MockExamDraft) => {
+      if (submittedRef.current) return;
+      submittedRef.current = true;
+      const activeScheme = currentDraft.scoringScheme ?? '2027';
+      const activeWeights = getScoringSchemeWeights(activeScheme);
 
-    const q3Graded = gradeTableUnit(q3Unit, currentDraft.q3Answer);
-    const q3Score = q3Graded.earnedPoints;
-    const q3WrongBlankIds = q3Unit.blanks
-      .filter((b) => !q3Graded.blankResults[b.id]?.isCorrect)
-      .map((b) => b.id);
+      const q1Graded = q1List.map((q) => ({
+        id: q.id,
+        res: gradeJournalQuestion(q, currentDraft.q1Answers[q.id]),
+      }));
+      const q1Score = q1Graded.reduce((sum, item) => sum + item.res.earnedPoints, 0);
+      const wrongQ1Ids = q1Graded.filter((item) => !item.res.isCorrect).map((item) => item.id);
 
-    const totalScore = q1Score + q2Score + q3Score;
-    const elapsed = Math.min(EXAM_DURATION_SEC, Math.max(1, EXAM_DURATION_SEC - currentDraft.remainingSec));
-    const sectionTimeSec = currentDraft.sectionTimeSec;
+      const q2Graded = gradeTableUnit(q2Unit, currentDraft.q2Answer);
+      const rawQ2Score = q2Graded.earnedPoints;
+      const q2Score = scaleSectionScore(rawQ2Score, q2Graded.maxPoints, activeWeights.q2);
+      const q2WrongBlankIds = q2Unit.blanks
+        .filter((b) => !q2Graded.blankResults[b.id]?.isCorrect)
+        .map((b) => b.id);
 
-    onFinish({
-      record: {
-        id: `exam-${Date.now()}`,
-        setId: currentDraft.setId,
-        title: currentDraft.title,
-        kind: currentDraft.kind,
-        q1Score,
-        q2Score,
-        q3Score,
-        totalScore,
-        passed: totalScore >= 70,
-        durationSec: elapsed,
-        completedAt: Date.now(),
-        q1Ids: currentDraft.q1Ids,
-        q2Id: currentDraft.q2Id,
-        q3Id: currentDraft.q3Id,
-        ...(sectionTimeSec ? { sectionTimeSec } : {}),
-        wrongQ1Ids,
-        q2WrongBlankIds,
-        q3WrongBlankIds,
-      },
-      q1Answers: currentDraft.q1Answers,
-      q2Answer: currentDraft.q2Answer,
-      q3Answer: currentDraft.q3Answer,
-    });
-  };
+      const q3Graded = gradeTableUnit(q3Unit, currentDraft.q3Answer);
+      const rawQ3Score = q3Graded.earnedPoints;
+      const q3Score = scaleSectionScore(rawQ3Score, q3Graded.maxPoints, activeWeights.q3);
+      const q3WrongBlankIds = q3Unit.blanks
+        .filter((b) => !q3Graded.blankResults[b.id]?.isCorrect)
+        .map((b) => b.id);
 
-  // Countdown timer + per-section time tracking
+      const totalScore = q1Score + q2Score + q3Score;
+      const elapsed = Math.min(
+        EXAM_DURATION_SEC,
+        Math.max(1, EXAM_DURATION_SEC - currentDraft.remainingSec)
+      );
+      const sectionTimeSec = currentDraft.sectionTimeSec;
+
+      onFinishRef.current({
+        record: {
+          id: `exam-${Date.now()}`,
+          setId: currentDraft.setId,
+          title: currentDraft.title,
+          kind: currentDraft.kind,
+          q1Score,
+          q2Score,
+          q3Score,
+          totalScore,
+          passed: totalScore >= 70,
+          durationSec: elapsed,
+          completedAt: Date.now(),
+          q1Ids: currentDraft.q1Ids,
+          q2Id: currentDraft.q2Id,
+          q3Id: currentDraft.q3Id,
+          scoringScheme: activeScheme,
+          rawQ2Score,
+          rawQ3Score,
+          ...(sectionTimeSec ? { sectionTimeSec } : {}),
+          wrongQ1Ids,
+          q2WrongBlankIds,
+          q3WrongBlankIds,
+        },
+        q1Answers: currentDraft.q1Answers,
+        q2Answer: currentDraft.q2Answer,
+        q3Answer: currentDraft.q3Answer,
+      });
+    },
+    [q1List, q2Unit, q3Unit]
+  );
+
+  const togglePause = useCallback(() => {
+    const cur = draftRef.current;
+    const now = Date.now();
+    if (!pausedRef.current) {
+      const rem = cur.endAt
+        ? Math.max(0, Math.ceil((cur.endAt - now) / 1000))
+        : cur.remainingSec;
+      pausedRef.current = true;
+      setIsPaused(true);
+      onSaveDraftRef.current({
+        ...cur,
+        remainingSec: rem,
+        paused: true,
+        endAt: undefined,
+      });
+    } else {
+      const nextEndAt = now + Math.max(0, cur.remainingSec) * 1000;
+      lastTickAtRef.current = now;
+      pausedRef.current = false;
+      setIsPaused(false);
+      onSaveDraftRef.current({
+        ...cur,
+        paused: false,
+        endAt: nextEndAt,
+      });
+    }
+  }, []);
+
+  // Ensure legacy drafts without endAt immediately get a wall-clock target when running
   useEffect(() => {
-    const id = window.setInterval(() => {
-      const prevSec = draft.sectionTimeSec ?? { q1: 0, q2: 0, q3: 0 };
-      const nextSectionTime =
-        sectionTab === 'q1' || sectionTab === 'q2' || sectionTab === 'q3'
-          ? { ...prevSec, [sectionTab]: prevSec[sectionTab] + 1 }
-          : prevSec;
+    const cur = draftRef.current;
+    if (!cur.paused && !cur.endAt) {
+      const now = Date.now();
+      lastTickAtRef.current = now;
+      onSaveDraftRef.current({
+        ...cur,
+        endAt: now + Math.max(0, cur.remainingSec) * 1000,
+        paused: false,
+      });
+    }
+  }, []);
 
-      if (draft.remainingSec <= 1) {
-        window.clearInterval(id);
-        submitExam({ ...draft, remainingSec: 0, sectionTimeSec: nextSectionTime });
+  // Wall-clock accurate countdown timer (immune to background throttling/sleep) + visibility sync
+  useEffect(() => {
+    const syncClock = () => {
+      if (pausedRef.current || submittedRef.current) return;
+      const cur = draftRef.current;
+      const now = Date.now();
+      const endAt = cur.endAt ?? now + Math.max(0, cur.remainingSec) * 1000;
+      const nextRemaining = Math.max(0, Math.ceil((endAt - now) / 1000));
+
+      const deltaSec = Math.floor((now - lastTickAtRef.current) / 1000);
+      if (deltaSec < 1 && nextRemaining === cur.remainingSec && cur.endAt) return;
+
+      const prevSec = cur.sectionTimeSec ?? { q1: 0, q2: 0, q3: 0 };
+      const tab = sectionTabRef.current;
+      let nextSectionTime = prevSec;
+      if (deltaSec >= 1) {
+        lastTickAtRef.current += deltaSec * 1000;
+        // Clamp huge jump (e.g. device sleep) to actual remaining time budget
+        const addedSec = Math.min(deltaSec, Math.max(0, cur.remainingSec - nextRemaining) || deltaSec);
+        if (addedSec > 0 && (tab === 'q1' || tab === 'q2' || tab === 'q3')) {
+          nextSectionTime = { ...prevSec, [tab]: prevSec[tab] + addedSec };
+        }
+      }
+
+      if (nextRemaining <= 0) {
+        submitExam({ ...cur, remainingSec: 0, endAt, paused: false, sectionTimeSec: nextSectionTime });
         return;
       }
-      onSaveDraft({
-        ...draft,
-        remainingSec: draft.remainingSec - 1,
+
+      onSaveDraftRef.current({
+        ...cur,
+        endAt,
+        paused: false,
+        remainingSec: nextRemaining,
         sectionTimeSec: nextSectionTime,
       });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [draft, sectionTab]);
+    };
+
+    lastTickAtRef.current = Date.now();
+    const id = window.setInterval(syncClock, 500);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncClock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [submitExam]);
 
   const mins = Math.floor(draft.remainingSec / 60);
   const secs = draft.remainingSec % 60;
@@ -336,15 +491,29 @@ export const MockExamActiveView: React.FC<{
           </span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <div
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-mono tabular-nums text-sm font-semibold ${
-              isLowTime ? 'bg-rose-600 text-white' : 'bg-blue-900/70 text-white'
+              isPaused
+                ? 'bg-amber-500 text-slate-950'
+                : isLowTime
+                ? 'bg-rose-600 text-white'
+                : 'bg-blue-900/70 text-white'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>{timeText}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={togglePause}
+            aria-label={isPaused ? 'タイマーを再開' : 'タイマーを一時停止'}
+            className="min-h-[36px] px-2 rounded bg-blue-800 hover:bg-blue-700 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isPaused ? '再開' : '停止'}</span>
+          </button>
 
           {!hideCalc && (
             <button
@@ -560,7 +729,7 @@ export const MockExamActiveView: React.FC<{
           <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <p className="text-xs text-slate-500">第2問（25点）</p>
+                <p className="text-xs text-slate-500">第2問（{weights.q2}点）</p>
                 <h2
                   className={`font-bold text-slate-900 mt-0.5 ${
                     questionFontSize === 'sm'
@@ -640,7 +809,7 @@ export const MockExamActiveView: React.FC<{
           <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <p className="text-xs text-slate-500">第3問（30点）</p>
+                <p className="text-xs text-slate-500">第3問（{weights.q3}点）</p>
                 <h2
                   className={`font-bold text-slate-900 mt-0.5 ${
                     questionFontSize === 'sm'
@@ -746,7 +915,7 @@ export const MockExamActiveView: React.FC<{
               </div>
               <div className="border border-slate-200 rounded p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">第2問 帳簿（25点）</p>
+                  <p className="font-semibold text-slate-900">第2問 帳簿（{weights.q2}点）</p>
                   {draft.flagged[`q2-${q2Unit.id}`] && (
                     <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1">
                       <Flag className="w-3 h-3" />
@@ -767,7 +936,7 @@ export const MockExamActiveView: React.FC<{
               </div>
               <div className="border border-slate-200 rounded p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">第3問 決算（30点）</p>
+                  <p className="font-semibold text-slate-900">第3問 決算（{weights.q3}点）</p>
                   {draft.flagged[`q3-${q3Unit.id}`] && (
                     <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1">
                       <Flag className="w-3 h-3" />
@@ -873,6 +1042,38 @@ export const MockExamActiveView: React.FC<{
           </div>
         </div>
       )}
+      {/* Pause curtain overlay (keeps question hidden while clock is stopped) */}
+      {isPaused && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="一時停止中"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
+              <Pause className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-slate-900">一時停止中</h3>
+              <p className="font-mono tabular-nums text-2xl font-bold text-[#1E3A8A]">
+                残り {timeText}
+              </p>
+              <p className="text-xs text-slate-500">
+                タイマーは停止しています。準備ができたら再開してください。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={togglePause}
+              className="w-full min-h-[46px] rounded-xl bg-[#1E3A8A] text-white text-sm font-bold hover:bg-blue-900 inline-flex items-center justify-center gap-2"
+            >
+              <Play className="w-4 h-4" />
+              <span>試験を再開する</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -946,56 +1147,84 @@ export const MockResultView: React.FC<{
 
       {/* Section breakdown bars */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-        <h2 className="text-sm font-semibold text-slate-900">大問別スコア（2027年度新配点）</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[
-            {
-              label: '第1問 仕訳',
-              score: record.q1Score,
-              max: 45,
-              timeSec: record.sectionTimeSec?.q1,
-              targetMin: 15,
-            },
-            {
-              label: '第2問 帳簿',
-              score: record.q2Score,
-              max: 25,
-              timeSec: record.sectionTimeSec?.q2,
-              targetMin: 15,
-            },
-            {
-              label: '第3問 決算',
-              score: record.q3Score,
-              max: 30,
-              timeSec: record.sectionTimeSec?.q3,
-              targetMin: 30,
-            },
-          ].map((row) => {
-            const pct = Math.round((row.score / row.max) * 100);
-            const overBudget = row.timeSec !== undefined && row.timeSec > row.targetMin * 60;
-            return (
-              <div key={row.label} className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium text-slate-700">{row.label}</span>
-                  <span className="font-mono tabular-nums font-bold text-slate-900">
-                    {row.score} / {row.max}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${pct >= 70 ? 'bg-emerald-600' : 'bg-[#1E3A8A]'}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                {row.timeSec !== undefined && (
-                  <p className={`text-[11px] font-mono tabular-nums ${overBudget ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
-                    時間 {fmtSec(row.timeSec)}（目安 {row.targetMin}分）
-                  </p>
-                )}
+        {(() => {
+          const weights = getScoringSchemeWeights(record.scoringScheme);
+          return (
+            <>
+              <h2 className="text-sm font-semibold text-slate-900">
+                大問別スコア（{weights.label}）
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[
+                  {
+                    label: '第1問 仕訳',
+                    score: record.q1Score,
+                    max: weights.q1,
+                    rawNote: null,
+                    timeSec: record.sectionTimeSec?.q1,
+                    targetMin: 15,
+                  },
+                  {
+                    label: '第2問 帳簿',
+                    score: record.q2Score,
+                    max: weights.q2,
+                    rawNote:
+                      record.scoringScheme === 'current' && record.rawQ2Score !== undefined
+                        ? `素点 ${record.rawQ2Score}/25 → ${weights.q2}点換算`
+                        : null,
+                    timeSec: record.sectionTimeSec?.q2,
+                    targetMin: 15,
+                  },
+                  {
+                    label: '第3問 決算',
+                    score: record.q3Score,
+                    max: weights.q3,
+                    rawNote:
+                      record.scoringScheme === 'current' && record.rawQ3Score !== undefined
+                        ? `素点 ${record.rawQ3Score}/30 → ${weights.q3}点換算`
+                        : null,
+                    timeSec: record.sectionTimeSec?.q3,
+                    targetMin: 30,
+                  },
+                ].map((row) => {
+                  const pct = Math.round((row.score / row.max) * 100);
+                  const overBudget =
+                    row.timeSec !== undefined && row.timeSec > row.targetMin * 60;
+                  return (
+                    <div key={row.label} className="space-y-1.5">
+                      <div className="flex justify-between text-xs">
+                        <span className="font-medium text-slate-700">{row.label}</span>
+                        <span className="font-mono tabular-nums font-bold text-slate-900">
+                          {row.score} / {row.max}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            pct >= 70 ? 'bg-emerald-600' : 'bg-[#1E3A8A]'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      {row.rawNote && (
+                        <p className="text-[11px] text-slate-500">{row.rawNote}</p>
+                      )}
+                      {row.timeSec !== undefined && (
+                        <p
+                          className={`text-[11px] font-mono tabular-nums ${
+                            overBudget ? 'text-amber-700 font-semibold' : 'text-slate-500'
+                          }`}
+                        >
+                          時間 {fmtSec(row.timeSec)}（目安 {row.targetMin}分）
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            </>
+          );
+        })()}
         <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-100">
           この模試の解答・学習時間は履歴と復習リストへ自動で反映されています。
         </p>
@@ -1055,7 +1284,7 @@ export const MockResultView: React.FC<{
             className="w-full px-5 py-4 flex items-center justify-between text-left min-h-[54px] hover:bg-slate-50"
           >
             <span className="text-sm font-semibold text-slate-900">
-              第2問 {q2Unit.title}の解説（{record.q2Score}/25点）
+              第2問 {q2Unit.title}の解説（{record.q2Score}/{getScoringSchemeWeights(record.scoringScheme).q2}点）
             </span>
             {openQ2 ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
           </button>
@@ -1067,7 +1296,7 @@ export const MockResultView: React.FC<{
                   <div key={b.id} className="py-2.5 space-y-0.5">
                     <p className="font-semibold text-slate-900">
                       {br.isCorrect ? '○ ' : '× '}
-                      {b.label}（{b.points}点）
+                      {b.label}（素点{b.points}点）
                     </p>
                     <p className="text-slate-600">
                       正答：{b.inputType === 'number' ? formatNumber(b.answer) : b.answer} — {b.explanation}
@@ -1087,7 +1316,7 @@ export const MockResultView: React.FC<{
             className="w-full px-5 py-4 flex items-center justify-between text-left min-h-[54px] hover:bg-slate-50"
           >
             <span className="text-sm font-semibold text-slate-900">
-              第3問 {q3Unit.title}の解説（{record.q3Score}/30点）
+              第3問 {q3Unit.title}の解説（{record.q3Score}/{getScoringSchemeWeights(record.scoringScheme).q3}点）
             </span>
             {openQ3 ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
           </button>

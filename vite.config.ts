@@ -28,7 +28,7 @@ export default defineConfig(() => {
           name: 'BOKI 3 日商簿記3級 CBT対策',
           short_name: 'BOKI 3',
           description:
-            '2027年4月以降の配点に対応したスマホ優先の日商簿記3級学習・CBT模擬試験PWA。完全オフライン動作。',
+            '現行配点（45・20・35点）と2027年4月以降の新配点（45・25・30点）の両方に対応した日商簿記3級学習・CBT模擬試験PWA。完全オフライン動作。',
           theme_color: '#1e3a8a',
           background_color: '#f6f8fb',
           display: 'standalone',

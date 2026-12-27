@@ -1,5 +1,5 @@
 import React from 'react';
-import type { WeeklyDayBar } from '../utils/studyEngine';
+import type { WeeklyDayBar } from '../utils/studyStats';
 
 interface Props {
   days: WeeklyDayBar[];

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Calculator,
@@ -6,21 +6,10 @@ import {
   Home,
   Layers,
 } from 'lucide-react';
-import { CalculatorOverlay, INITIAL_CALC_STATE } from './components/CalculatorOverlay';
-import { CardCollectionView } from './components/CardCollectionView';
-import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
-import {
-  type ExamFinishPayload,
-  MockExamActiveView,
-  MockResultView,
-  MockSelectView,
-} from './components/MockExamView';
+import type { ExamFinishPayload } from './components/MockExamView';
 import { OfflineIndicator } from './components/PWAControls';
-import { type StudySession, StudyRunnerView } from './components/StudyRunnerView';
-import { TopicsView } from './components/TopicsView';
-import { JOURNAL_QUESTIONS } from './data/journalQuestions';
-import { Q2_FULL_SETS, Q3_FULL_SETS } from './data/tableUnits';
+import type { StudySession } from './components/StudyRunnerView';
 import type {
   AppSettings,
   AppView,
@@ -56,13 +45,53 @@ import {
   gradeJournalQuestion,
   gradeTableUnit,
 } from './utils/scoring';
+import { resolveScoringScheme } from './utils/scoringScheme';
 import {
-  buildDailyFiveJournalQueue,
-  buildQuickOneJournalQueue,
-  buildTargetedFiveQueue,
   computeNextReviewItem,
   getLocalDateKey,
-} from './utils/studyEngine';
+} from './utils/studyStats';
+
+const INITIAL_CALC_STATE: CalcState = {
+  display: '0',
+  accumulator: null,
+  pendingOp: null,
+  resetOnNextDigit: false,
+  memory: 0,
+  expression: '',
+  sizeMode: 'normal',
+  dockSide: 'right',
+};
+
+const CalculatorOverlay = lazy(() =>
+  import('./components/CalculatorOverlay').then((m) => ({ default: m.CalculatorOverlay }))
+);
+const CardCollectionView = lazy(() =>
+  import('./components/CardCollectionView').then((m) => ({ default: m.CardCollectionView }))
+);
+const HistoryView = lazy(() =>
+  import('./components/HistoryView').then((m) => ({ default: m.HistoryView }))
+);
+const MockSelectView = lazy(() =>
+  import('./components/MockExamView').then((m) => ({ default: m.MockSelectView }))
+);
+const MockExamActiveView = lazy(() =>
+  import('./components/MockExamView').then((m) => ({ default: m.MockExamActiveView }))
+);
+const MockResultView = lazy(() =>
+  import('./components/MockExamView').then((m) => ({ default: m.MockResultView }))
+);
+const StudyRunnerView = lazy(() =>
+  import('./components/StudyRunnerView').then((m) => ({ default: m.StudyRunnerView }))
+);
+const TopicsView = lazy(() =>
+  import('./components/TopicsView').then((m) => ({ default: m.TopicsView }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="min-h-[40vh] flex items-center justify-center text-slate-500 text-xs">
+    読み込み中…
+  </div>
+);
 
 export default function App() {
   const [view, setView] = useState<AppView>('home');
@@ -241,7 +270,8 @@ export default function App() {
   }, []);
 
   const handleStartNewDaily = useCallback(
-    (excludeIds?: string[]) => {
+    async (excludeIds?: string[]) => {
+      const { buildDailyFiveJournalQueue } = await import('./utils/studyEngine');
       const now = Date.now();
       const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
       const queue = buildDailyFiveJournalQueue(attempts, reviewQueue, excludeSet);
@@ -289,7 +319,8 @@ export default function App() {
   }, [dailyDraft, handleStartNewDaily]);
 
   const handleStartQuick = useCallback(
-    (excludeIds?: string[]) => {
+    async (excludeIds?: string[]) => {
+      const { buildQuickOneJournalQueue } = await import('./utils/studyEngine');
       const now = Date.now();
       const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
       const queue = buildQuickOneJournalQueue(attempts, reviewQueue, excludeSet);
@@ -332,7 +363,8 @@ export default function App() {
     []
   );
 
-  const handleStartTargetedFive = useCallback(() => {
+  const handleStartTargetedFive = useCallback(async () => {
+    const { buildTargetedFiveQueue } = await import('./utils/studyEngine');
     const targeted = buildTargetedFiveQueue(attempts, reviewQueue);
     if (targeted.queue.length === 0) return;
     setStudySession({
@@ -345,37 +377,50 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [attempts, reviewQueue]);
 
-  const handleStartMockExam = useCallback((set: MockExamSet, kind: 'fixed' | 'random') => {
-    const q2Unit = Q2_FULL_SETS.find((u) => u.id === set.q2Id)!;
-    const q3Unit = Q3_FULL_SETS.find((u) => u.id === set.q3Id)!;
-    const draft: MockExamDraft = {
-      setId: set.id,
-      title: set.title,
-      kind,
-      q1Ids: set.q1Ids,
-      q2Id: set.q2Id,
-      q3Id: set.q3Id,
-      q1Answers: {},
-      q2Answer: emptyTableAnswer(q2Unit),
-      q3Answer: emptyTableAnswer(q3Unit),
-      flagged: {},
-      remainingSec: 60 * 60,
-      startedAt: Date.now(),
-      sectionTimeSec: { q1: 0, q2: 0, q3: 0 },
-    };
-    setExamDraft(draft);
-    saveExamDraft(draft).catch(() => {});
-    setCalcOpen(false);
-    setView('mock-exam');
-    window.scrollTo({ top: 0 });
-  }, []);
+  const handleStartMockExam = useCallback(
+    async (set: MockExamSet, kind: 'fixed' | 'random') => {
+      const { Q2_FULL_SETS, Q3_FULL_SETS } = await import('./data/tableUnits');
+      const q2Unit = Q2_FULL_SETS.find((u) => u.id === set.q2Id)!;
+      const q3Unit = Q3_FULL_SETS.find((u) => u.id === set.q3Id)!;
+      const now = Date.now();
+      const scoringScheme = resolveScoringScheme(settings, now);
+      const draft: MockExamDraft = {
+        setId: set.id,
+        title: set.title,
+        kind,
+        q1Ids: set.q1Ids,
+        q2Id: set.q2Id,
+        q3Id: set.q3Id,
+        q1Answers: {},
+        q2Answer: emptyTableAnswer(q2Unit),
+        q3Answer: emptyTableAnswer(q3Unit),
+        flagged: {},
+        remainingSec: 60 * 60,
+        startedAt: now,
+        endAt: now + 60 * 60 * 1000,
+        paused: false,
+        scoringScheme,
+        sectionTimeSec: { q1: 0, q2: 0, q3: 0 },
+      };
+      setExamDraft(draft);
+      saveExamDraft(draft).catch(() => {});
+      setCalcOpen(false);
+      setView('mock-exam');
+      window.scrollTo({ top: 0 });
+    },
+    [settings]
+  );
 
   const handleSaveDraft = useCallback((next: MockExamDraft) => {
     setExamDraft(next);
     saveExamDraft(next).catch(() => {});
   }, []);
 
-  const handleFinishMockExam = useCallback((payload: ExamFinishPayload) => {
+  const handleFinishMockExam = useCallback(async (payload: ExamFinishPayload) => {
+    const [{ JOURNAL_QUESTIONS }, { Q2_FULL_SETS, Q3_FULL_SETS }] = await Promise.all([
+      import('./data/journalQuestions'),
+      import('./data/tableUnits'),
+    ]);
     setExamDraft(null);
     saveExamDraft(null).catch(() => {});
     setMockExams((prev) => [payload.record, ...prev]);
@@ -557,28 +602,32 @@ export default function App() {
   if (view === 'mock-exam' && examDraft) {
     return (
       <>
-        <MockExamActiveView
-          draft={examDraft}
-          hideCalc={settings.hideCalcInExam}
-          questionFontSize={settings.questionFontSize ?? 'md'}
-          onChangeFontSize={handleChangeFontSize}
-          onSaveDraft={handleSaveDraft}
-          onFinish={handleFinishMockExam}
-          onFocusAmount={handleFocusAmount}
-          onOpenCalc={() => setCalcOpen(true)}
-        />
-        {!settings.hideCalcInExam && (
-          <CalculatorOverlay
-            open={calcOpen}
-            onClose={() => setCalcOpen(false)}
-            state={calcState}
-            setState={setCalcState}
-            canPaste={calcTargetLabel !== null}
-            pasteLabel={calcTargetLabel ?? undefined}
-            onPaste={handlePasteFromCalc}
-            hasFooterNav={false}
-            soundEnabled={settings.soundEnabled ?? true}
+        <Suspense fallback={<ViewLoadingFallback />}>
+          <MockExamActiveView
+            draft={examDraft}
+            hideCalc={settings.hideCalcInExam}
+            questionFontSize={settings.questionFontSize ?? 'md'}
+            onChangeFontSize={handleChangeFontSize}
+            onSaveDraft={handleSaveDraft}
+            onFinish={handleFinishMockExam}
+            onFocusAmount={handleFocusAmount}
+            onOpenCalc={() => setCalcOpen(true)}
           />
+        </Suspense>
+        {!settings.hideCalcInExam && calcOpen && (
+          <Suspense fallback={null}>
+            <CalculatorOverlay
+              open={calcOpen}
+              onClose={() => setCalcOpen(false)}
+              state={calcState}
+              setState={setCalcState}
+              canPaste={calcTargetLabel !== null}
+              pasteLabel={calcTargetLabel ?? undefined}
+              onPaste={handlePasteFromCalc}
+              hasFooterNav={false}
+              soundEnabled={settings.soundEnabled ?? true}
+            />
+          </Suspense>
         )}
         <OfflineIndicator />
       </>
@@ -603,14 +652,21 @@ export default function App() {
             mockExams={mockExams}
             cardCollection={cardCollection}
             examDate={settings.examDate ?? null}
+            scoringScheme={resolveScoringScheme(settings)}
             hasExamDraft={examDraft !== null}
             dailyDraft={dailyDraft}
             studyDraft={studyDraft}
             onChangeExamDate={handleChangeExamDate}
-            onStartQuick={() => handleStartQuick()}
+            onStartQuick={() => {
+              void handleStartQuick();
+            }}
             onStartDaily={handleStartDaily}
-            onStartNewDaily={handleStartNewDaily}
-            onStartTargetedFive={handleStartTargetedFive}
+            onStartNewDaily={(excludeIds) => {
+              void handleStartNewDaily(excludeIds);
+            }}
+            onStartTargetedFive={() => {
+              void handleStartTargetedFive();
+            }}
             onStartReview={handleStartReview}
             onResumeExam={() => setView('mock-exam')}
             onResumeStudyDraft={handleResumeStudyDraft}
@@ -620,86 +676,96 @@ export default function App() {
           />
         )}
 
-        {view === 'cards' && (
-          <CardCollectionView
-            cardCollection={cardCollection}
-            onBack={() => navigate('home')}
-          />
-        )}
+        {view !== 'home' && (
+          <Suspense fallback={<ViewLoadingFallback />}>
+            {view === 'cards' && (
+              <CardCollectionView
+                cardCollection={cardCollection}
+                onBack={() => navigate('home')}
+              />
+            )}
 
-        {view === 'topics' && (
-          <TopicsView
-            attempts={attempts}
-            studyDraft={studyDraft}
-            onResumeStudyDraft={handleResumeStudyDraft}
-            onDiscardStudyDraft={handleDiscardStudyDraft}
-            onStartQueue={handleStartTopicQueue}
-          />
-        )}
+            {view === 'topics' && (
+              <TopicsView
+                attempts={attempts}
+                studyDraft={studyDraft}
+                onResumeStudyDraft={handleResumeStudyDraft}
+                onDiscardStudyDraft={handleDiscardStudyDraft}
+                onStartQueue={handleStartTopicQueue}
+              />
+            )}
 
-        {view === 'study' && studySession && (
-          <StudyRunnerView
-            key={studySession.sessionKey}
-            session={studySession}
-            cardCollection={cardCollection}
-            questionFontSize={settings.questionFontSize ?? 'md'}
-            onChangeFontSize={handleChangeFontSize}
-            soundEnabled={settings.soundEnabled ?? true}
-            onToggleSound={handleToggleSound}
-            onRecordAttempt={handleRecordAttempt}
-            onAwardCard={handleAwardCard}
-            onOpenCards={() => navigate('cards')}
-            onSaveDailyDraft={handleSaveDailyDraft}
-            existingStudyDraft={studyDraft}
-            onSaveStudyDraft={handleSaveStudyDraft}
-            onRegisterExitGuard={handleRegisterStudyExitGuard}
-            onStartNewDaily={handleStartNewDaily}
-            quickCorrectCount={settings.quickCorrectCount ?? 0}
-            onResetQuickCounter={handleResetQuickCounter}
-            onStartQuick={handleStartQuick}
-            onExit={() => {
-              studyExitGuardRef.current = null;
-              setView('home');
-              window.scrollTo({ top: 0 });
-            }}
-            onFocusAmount={handleFocusAmount}
-            onOpenCalc={() => setCalcOpen(true)}
-          />
-        )}
+            {view === 'study' && studySession && (
+              <StudyRunnerView
+                key={studySession.sessionKey}
+                session={studySession}
+                cardCollection={cardCollection}
+                questionFontSize={settings.questionFontSize ?? 'md'}
+                onChangeFontSize={handleChangeFontSize}
+                soundEnabled={settings.soundEnabled ?? true}
+                onToggleSound={handleToggleSound}
+                onRecordAttempt={handleRecordAttempt}
+                onAwardCard={handleAwardCard}
+                onOpenCards={() => navigate('cards')}
+                onSaveDailyDraft={handleSaveDailyDraft}
+                existingStudyDraft={studyDraft}
+                onSaveStudyDraft={handleSaveStudyDraft}
+                onRegisterExitGuard={handleRegisterStudyExitGuard}
+                onStartNewDaily={(excludeIds) => {
+                  void handleStartNewDaily(excludeIds);
+                }}
+                quickCorrectCount={settings.quickCorrectCount ?? 0}
+                onResetQuickCounter={handleResetQuickCounter}
+                onStartQuick={(excludeIds) => {
+                  void handleStartQuick(excludeIds);
+                }}
+                onExit={() => {
+                  studyExitGuardRef.current = null;
+                  setView('home');
+                  window.scrollTo({ top: 0 });
+                }}
+                onFocusAmount={handleFocusAmount}
+                onOpenCalc={() => setCalcOpen(true)}
+              />
+            )}
 
-        {view === 'mock-select' && (
-          <MockSelectView
-            settings={settings}
-            mockExams={mockExams}
-            onUpdateSettings={handleUpdateSettings}
-            hasDraft={examDraft !== null}
-            onResumeDraft={() => setView('mock-exam')}
-            onStartExam={handleStartMockExam}
-          />
-        )}
+            {view === 'mock-select' && (
+              <MockSelectView
+                settings={settings}
+                mockExams={mockExams}
+                onUpdateSettings={handleUpdateSettings}
+                hasDraft={examDraft !== null}
+                onResumeDraft={() => setView('mock-exam')}
+                onStartExam={(set, kind) => {
+                  void handleStartMockExam(set, kind);
+                }}
+              />
+            )}
 
-        {view === 'mock-result' && examResult && (
-          <MockResultView
-            payload={examResult}
-            onBackHome={() => navigate('home')}
-            onViewHistory={() => navigate('history')}
-            onRetryWrong={handleRetryMockWrong}
-          />
-        )}
+            {view === 'mock-result' && examResult && (
+              <MockResultView
+                payload={examResult}
+                onBackHome={() => navigate('home')}
+                onViewHistory={() => navigate('history')}
+                onRetryWrong={handleRetryMockWrong}
+              />
+            )}
 
-        {view === 'history' && (
-          <HistoryView
-            attempts={attempts}
-            reviewQueue={reviewQueue}
-            mockExams={mockExams}
-            settings={settings}
-            cardCollection={cardCollection}
-            onUpdateSettings={handleUpdateSettings}
-            onStartReview={handleStartReview}
-            onRetryMockWrong={handleRetryMockWrong}
-            onRestoreBackup={handleRestoreBackup}
-            onResetAll={handleResetAll}
-          />
+            {view === 'history' && (
+              <HistoryView
+                attempts={attempts}
+                reviewQueue={reviewQueue}
+                mockExams={mockExams}
+                settings={settings}
+                cardCollection={cardCollection}
+                onUpdateSettings={handleUpdateSettings}
+                onStartReview={handleStartReview}
+                onRetryMockWrong={handleRetryMockWrong}
+                onRestoreBackup={handleRestoreBackup}
+                onResetAll={handleResetAll}
+              />
+            )}
+          </Suspense>
         )}
       </main>
 
@@ -742,17 +808,21 @@ export default function App() {
         </div>
       </nav>
 
-      <CalculatorOverlay
-        open={calcOpen}
-        onClose={() => setCalcOpen(false)}
-        state={calcState}
-        setState={setCalcState}
-        canPaste={calcTargetLabel !== null}
-        pasteLabel={calcTargetLabel ?? undefined}
-        onPaste={handlePasteFromCalc}
-        hasFooterNav={true}
-        soundEnabled={settings.soundEnabled ?? true}
-      />
+      {calcOpen && (
+        <Suspense fallback={null}>
+          <CalculatorOverlay
+            open={calcOpen}
+            onClose={() => setCalcOpen(false)}
+            state={calcState}
+            setState={setCalcState}
+            canPaste={calcTargetLabel !== null}
+            pasteLabel={calcTargetLabel ?? undefined}
+            onPaste={handlePasteFromCalc}
+            hasFooterNav={true}
+            soundEnabled={settings.soundEnabled ?? true}
+          />
+        </Suspense>
+      )}
       <OfflineIndicator />
     </div>
   );

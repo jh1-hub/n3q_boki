@@ -11,16 +11,17 @@ import {
   Target,
 } from 'lucide-react';
 import { CARD_CATALOG, CARD_CATEGORIES } from '../data/cardCatalog';
-import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
-import { FIXED_MOCK_EXAMS } from '../data/mockExams';
+import { FIXED_MOCK_EXAM_COUNT, JOURNAL_QUESTION_COUNT } from '../data/counts';
 import type {
   AppView,
   AttemptRecord,
   CardOwnedRecord,
   MockExamRecord,
   ReviewItem,
+  ScoringScheme,
 } from '../types';
 import type { DailyJournalDraft, StudySessionDraft } from '../utils/db';
+import { getScoringSchemeWeights } from '../utils/scoringScheme';
 import {
   computeLearningStreak,
   computeSectionAccuracy,
@@ -29,7 +30,7 @@ import {
   formatStudyDuration,
   getLocalDateKey,
   getNextExamCountdown,
-} from '../utils/studyEngine';
+} from '../utils/studyStats';
 import { WeeklyRingChart } from './WeeklyRingChart';
 import { PWAInstallButton } from './PWAControls';
 
@@ -39,6 +40,7 @@ interface Props {
   mockExams: MockExamRecord[];
   cardCollection: Record<string, CardOwnedRecord>;
   examDate: string | null;
+  scoringScheme?: ScoringScheme;
   hasExamDraft: boolean;
   dailyDraft: DailyJournalDraft | null;
   studyDraft?: StudySessionDraft | null;
@@ -61,6 +63,7 @@ export const HomeView: React.FC<Props> = ({
   mockExams,
   cardCollection,
   examDate,
+  scoringScheme,
   hasExamDraft,
   dailyDraft,
   studyDraft,
@@ -78,6 +81,7 @@ export const HomeView: React.FC<Props> = ({
 }) => {
   const [editingExamDate, setEditingExamDate] = useState(false);
   const now = Date.now();
+  const weights = getScoringSchemeWeights(scoringScheme);
   const dueCount = reviewQueue.filter((r) => r.nextReviewAt <= now).length;
   const q1Acc = computeSectionAccuracy(attempts, 'q1', 10);
   const q2Acc = computeSectionAccuracy(attempts, 'q2', 10);
@@ -540,7 +544,7 @@ export const HomeView: React.FC<Props> = ({
           <div>
             <h2 className="text-base font-semibold text-slate-900">分野別トレーニング</h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              第1問仕訳{JOURNAL_QUESTIONS.length}問 · 第2問帳簿 · 第3問決算表
+              第1問仕訳{JOURNAL_QUESTION_COUNT}問 · 第2問帳簿 · 第3問決算表
             </p>
           </div>
         </button>
@@ -559,7 +563,7 @@ export const HomeView: React.FC<Props> = ({
           <div>
             <h2 className="text-base font-semibold text-slate-900">CBT模擬試験</h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              固定{FIXED_MOCK_EXAMS.length}セット＋ランダム組立ての本番風試験
+              固定{FIXED_MOCK_EXAM_COUNT}セット＋ランダム組立ての本番風試験
             </p>
           </div>
         </button>
@@ -606,9 +610,9 @@ export const HomeView: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { label: '第1問 仕訳', stat: q1Acc, max: '45点配分' },
-            { label: '第2問 帳簿・勘定', stat: q2Acc, max: '25点配分' },
-            { label: '第3問 決算・財務諸表', stat: q3Acc, max: '30点配分' },
+            { label: '第1問 仕訳', stat: q1Acc, max: `${weights.q1}点配分` },
+            { label: '第2問 帳簿・勘定', stat: q2Acc, max: `${weights.q2}点配分` },
+            { label: '第3問 決算・財務諸表', stat: q3Acc, max: `${weights.q3}点配分` },
           ].map((item) => (
             <div key={item.label} className="space-y-2">
               <div className="flex items-baseline justify-between text-xs">

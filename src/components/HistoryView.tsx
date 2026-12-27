@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { buildBackupPayload, validateAndParseBackup } from '../utils/db';
 import { formatNumber } from '../utils/scoring';
+import { getScoringSchemeWeights } from '../utils/scoringScheme';
 import {
   computeDailyActivitySeries,
   computeHistoryDayLogs,
@@ -32,6 +33,7 @@ import {
   computeWeeklyActivitySeries,
   computeWeeklySummary,
   formatStudyDuration,
+  getLocalDateKey,
   getSectionLabel,
 } from '../utils/studyEngine';
 import { DonutChart } from './DonutChart';
@@ -161,7 +163,7 @@ export const HistoryView: React.FC<Props> = ({
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateKey();
     a.href = url;
     a.download = `boki3-backup-${dateStr}.json`;
     a.click();
@@ -1106,10 +1108,11 @@ export const HistoryView: React.FC<Props> = ({
                   q3Unit && ex.q3WrongBlankIds
                     ? q3Unit.blanks.filter((b) => ex.q3WrongBlankIds!.includes(b.id))
                     : [];
+                const weights = getScoringSchemeWeights(ex.scoringScheme);
                 const retryQueue: { section: 'q1' | 'q2' | 'q3'; id: string }[] = [
                   ...(ex.wrongQ1Ids ?? []).map((id) => ({ section: 'q1' as const, id })),
-                  ...(ex.q2Score < 25 && q2Unit ? [{ section: 'q2' as const, id: q2Unit.id }] : []),
-                  ...(ex.q3Score < 30 && q3Unit ? [{ section: 'q3' as const, id: q3Unit.id }] : []),
+                  ...(ex.q2Score < weights.q2 && q2Unit ? [{ section: 'q2' as const, id: q2Unit.id }] : []),
+                  ...(ex.q3Score < weights.q3 && q3Unit ? [{ section: 'q3' as const, id: q3Unit.id }] : []),
                 ];
                 const fmtSec = (s: number) =>
                   `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
@@ -1123,8 +1126,9 @@ export const HistoryView: React.FC<Props> = ({
                       <div className="min-w-0">
                         <p className="font-medium text-slate-900 truncate">{ex.title}</p>
                         <p className="text-slate-500 mt-0.5">
-                          {formatFullDate(ex.completedAt)} · 第1問 {ex.q1Score}/45 · 第2問{' '}
-                          {ex.q2Score}/25 · 第3問 {ex.q3Score}/30
+                          {formatFullDate(ex.completedAt)} · 第1問 {ex.q1Score}/{weights.q1} · 第2問{' '}
+                          {ex.q2Score}/{weights.q2} · 第3問 {ex.q3Score}/{weights.q3}
+                          {ex.scoringScheme === 'current' ? '（現行配点）' : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">

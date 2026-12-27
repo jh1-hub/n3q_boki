@@ -1,5 +1,6 @@
 export type SectionType = 'q1' | 'q2' | 'q3';
 export type Difficulty = 'basic' | 'standard' | 'advanced';
+export type ScoringScheme = 'current' | '2027';
 
 export interface JournalLine {
   account: string;
@@ -143,6 +144,9 @@ export interface MockExamRecord {
   wrongQ1Ids?: string[];
   q2WrongBlankIds?: string[];
   q3WrongBlankIds?: string[];
+  scoringScheme?: ScoringScheme;
+  rawQ2Score?: number;
+  rawQ3Score?: number;
 }
 
 export type QuestionFontSize = 'sm' | 'md' | 'lg';
@@ -154,6 +158,7 @@ export interface AppSettings {
   soundEnabled?: boolean;
   examDate?: string | null;
   quickCorrectCount?: number;
+  scoringScheme?: ScoringScheme;
 }
 
 export type CardCategory =
