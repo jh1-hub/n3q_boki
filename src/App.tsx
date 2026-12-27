@@ -488,6 +488,7 @@ export default function App() {
         {view === 'mock-select' && (
           <MockSelectView
             settings={settings}
+            mockExams={mockExams}
             onUpdateSettings={handleUpdateSettings}
             hasDraft={examDraft !== null}
             onResumeDraft={() => setView('mock-exam')}

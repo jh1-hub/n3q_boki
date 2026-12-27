@@ -1,15 +1,75 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Calculator,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Table2,
   Target,
   XCircle,
 } from 'lucide-react';
 import type { QuestionFontSize, TableBlank, TableUnit, TableUserAnswer } from '../types';
 import { formatNumber } from '../utils/scoring';
+
+interface TBEntry {
+  account: string;
+  amount: number;
+}
+
+function parseTBLine(line: string, prefix: string): TBEntry[] | null {
+  if (!line.startsWith(prefix)) return null;
+  const body = line
+    .slice(prefix.length)
+    .trim()
+    .replace(/（計[0-9,]+）\s*$/, '')
+    .trim();
+  if (!body) return null;
+  const items: TBEntry[] = [];
+  for (const raw of body.split('/')) {
+    const token = raw.trim();
+    if (!token) continue;
+    const m = token.match(/^(.+?)\s*([0-9,]+)(（[^）]+）)?$/);
+    if (!m) return null;
+    const amount = Number(m[2].replace(/,/g, ''));
+    if (Number.isNaN(amount)) return null;
+    items.push({ account: `${m[1].trim()}${m[3] ?? ''}`, amount });
+  }
+  return items.length > 0 ? items : null;
+}
+
+function extractPreTrialBalance(notes?: string[]): {
+  debit: TBEntry[];
+  credit: TBEntry[];
+  remaining: string[];
+} | null {
+  if (!notes || notes.length === 0) return null;
+  let debit: TBEntry[] | null = null;
+  let credit: TBEntry[] | null = null;
+  const remaining: string[] = [];
+
+  for (const line of notes) {
+    if (!debit && line.startsWith('整理前借方:')) {
+      const parsed = parseTBLine(line, '整理前借方:');
+      if (parsed) {
+        debit = parsed;
+        continue;
+      }
+    }
+    if (!credit && line.startsWith('整理前貸方:')) {
+      const parsed = parseTBLine(line, '整理前貸方:');
+      if (parsed) {
+        credit = parsed;
+        continue;
+      }
+    }
+    remaining.push(line);
+  }
+
+  if (!debit || !credit) return null;
+  return { debit, credit, remaining };
+}
 
 interface Props {
   unit: TableUnit;
@@ -71,6 +131,12 @@ export const TableUnitView: React.FC<Props> = ({
     mode === 'exam' || unit.blanks.length === 1 ? 'table' : 'single'
   );
   const [activeIndex, setActiveIndex] = useState(0);
+  const [tbOpen, setTbOpen] = useState(true);
+
+  const preTB = useMemo(() => extractPreTrialBalance(unit.notes), [unit.notes]);
+  const tbRowCount = preTB ? Math.max(preTB.debit.length, preTB.credit.length) : 0;
+  const tbDebitTotal = preTB ? preTB.debit.reduce((s, e) => s + e.amount, 0) : 0;
+  const tbCreditTotal = preTB ? preTB.credit.reduce((s, e) => s + e.amount, 0) : 0;
 
   const safeIdx = Math.min(activeIndex, Math.max(0, unit.blanks.length - 1));
   const activeBlank: TableBlank | undefined = unit.blanks[safeIdx];
@@ -162,23 +228,108 @@ export const TableUnitView: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      {/* Reference notes / 決算整理事項 */}
-      {unit.notes && unit.notes.length > 0 && (
+      {/* Structured Pre-Closing Trial Balance (when present in notes) */}
+      {preTB && (
         <div
-          className={`p-3.5 border ${NOTES_FONT_CLASS[fontSize]} space-y-1 ${
+          className={`border overflow-hidden ${
             mode === 'exam'
-              ? 'bg-slate-50 border-slate-300 rounded'
-              : 'bg-slate-50 border-slate-200 rounded-xl'
+              ? 'bg-white border-slate-300 rounded'
+              : 'bg-white border-slate-200 rounded-xl'
           }`}
         >
-          <p className="font-semibold text-slate-800 mb-1">資料・決算整理事項</p>
-          {unit.notes.map((line, i) => (
-            <p key={i} className="text-slate-700">
-              {line}
-            </p>
-          ))}
+          <button
+            type="button"
+            onClick={() => setTbOpen((v) => !v)}
+            className="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100/80 transition-colors flex items-center justify-between gap-2 text-left"
+          >
+            <span className="text-xs font-semibold text-slate-800">
+              決算整理前残高試算表（借方・貸方）
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+              <span>{tbOpen ? '閉じる' : '開く'}</span>
+              {tbOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </span>
+          </button>
+          {tbOpen && (
+            <div className="border-t border-slate-200 overflow-x-auto">
+              <table className={`w-full border-collapse ${TABLE_FONT_CLASS[fontSize]}`}>
+                <thead>
+                  <tr className="bg-slate-50/70 text-slate-600">
+                    <th className="px-2.5 py-1.5 text-left font-semibold border-b border-r border-slate-200 whitespace-nowrap">
+                      借方科目
+                    </th>
+                    <th className="px-2.5 py-1.5 text-right font-semibold border-b border-r border-slate-300 whitespace-nowrap">
+                      金額
+                    </th>
+                    <th className="px-2.5 py-1.5 text-left font-semibold border-b border-r border-slate-200 whitespace-nowrap">
+                      貸方科目
+                    </th>
+                    <th className="px-2.5 py-1.5 text-right font-semibold border-b border-slate-200 whitespace-nowrap">
+                      金額
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: tbRowCount }).map((_, i) => {
+                    const d = preTB.debit[i];
+                    const c = preTB.credit[i];
+                    return (
+                      <tr key={i} className="border-b border-slate-100 last:border-b-0">
+                        <td className="px-2.5 py-1 text-slate-800 border-r border-slate-200 whitespace-nowrap">
+                          {d?.account ?? ''}
+                        </td>
+                        <td className="px-2.5 py-1 text-right font-mono tabular-nums text-slate-800 border-r border-slate-300 whitespace-nowrap">
+                          {d ? formatNumber(d.amount) : ''}
+                        </td>
+                        <td className="px-2.5 py-1 text-slate-800 border-r border-slate-200 whitespace-nowrap">
+                          {c?.account ?? ''}
+                        </td>
+                        <td className="px-2.5 py-1 text-right font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                          {c ? formatNumber(c.amount) : ''}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  <tr className="bg-slate-50 border-t border-slate-300 font-semibold text-slate-900">
+                    <td className="px-2.5 py-1.5 border-r border-slate-200">合計</td>
+                    <td className="px-2.5 py-1.5 text-right font-mono tabular-nums border-r border-slate-300">
+                      {formatNumber(tbDebitTotal)}
+                    </td>
+                    <td className="px-2.5 py-1.5 border-r border-slate-200">合計</td>
+                    <td className="px-2.5 py-1.5 text-right font-mono tabular-nums">
+                      {formatNumber(tbCreditTotal)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
+
+      {/* Reference notes / 決算整理事項 */}
+      {(() => {
+        const displayNotes = preTB ? preTB.remaining : unit.notes ?? [];
+        if (displayNotes.length === 0) return null;
+        return (
+          <div
+            className={`p-3.5 border ${NOTES_FONT_CLASS[fontSize]} space-y-1 ${
+              mode === 'exam'
+                ? 'bg-slate-50 border-slate-300 rounded'
+                : 'bg-slate-50 border-slate-200 rounded-xl'
+            }`}
+          >
+            <p className="font-semibold text-slate-800 mb-1">
+              {preTB ? '決算整理事項' : '資料・決算整理事項'}
+            </p>
+            {displayNotes.map((line, i) => (
+              <p key={i} className="text-slate-700">
+                {line}
+              </p>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Mode toggle bar in Study Mode when multiple blanks */}
       {mode === 'study' && unit.blanks.length > 1 && (

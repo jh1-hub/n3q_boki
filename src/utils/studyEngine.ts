@@ -1183,7 +1183,7 @@ export function computeNextReviewItem(
  * Q2: 1 verified FULL unit set (never mixing unrelated rows)
  * Q3: 1 verified FULL unit set (never mixing unrelated tables/adjustments)
  */
-export function generateRandomMockExam(): MockExamSet {
+export function generateRandomMockExam(pastMockExams: MockExamRecord[] = []): MockExamSet {
   const shuffle = <T,>(arr: T[]): T[] => {
     const copy = [...arr];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -1193,13 +1193,31 @@ export function generateRandomMockExam(): MockExamSet {
     return copy;
   };
 
-  const basics = shuffle(JOURNAL_QUESTIONS.filter((q) => q.difficulty === 'basic')).slice(0, 5);
-  const standards = shuffle(JOURNAL_QUESTIONS.filter((q) => q.difficulty === 'standard')).slice(0, 6);
-  const advanced = shuffle(JOURNAL_QUESTIONS.filter((q) => q.difficulty === 'advanced')).slice(0, 4);
+  const q1Count = new Map<string, number>();
+  const q2Count = new Map<string, number>();
+  const q3Count = new Map<string, number>();
+  for (const r of pastMockExams) {
+    for (const id of r.q1Ids) q1Count.set(id, (q1Count.get(id) ?? 0) + 1);
+    q2Count.set(r.q2Id, (q2Count.get(r.q2Id) ?? 0) + 1);
+    q3Count.set(r.q3Id, (q3Count.get(r.q3Id) ?? 0) + 1);
+  }
+
+  const pickLeastUsed = <T extends { id: string }>(
+    items: T[],
+    counts: Map<string, number>,
+    limit: number
+  ): T[] =>
+    shuffle(items)
+      .sort((a, b) => (counts.get(a.id) ?? 0) - (counts.get(b.id) ?? 0))
+      .slice(0, limit);
+
+  const basics = pickLeastUsed(JOURNAL_QUESTIONS.filter((q) => q.difficulty === 'basic'), q1Count, 5);
+  const standards = pickLeastUsed(JOURNAL_QUESTIONS.filter((q) => q.difficulty === 'standard'), q1Count, 6);
+  const advanced = pickLeastUsed(JOURNAL_QUESTIONS.filter((q) => q.difficulty === 'advanced'), q1Count, 4);
 
   const q1Ids = [...basics, ...standards, ...advanced].map((q) => q.id);
-  const q2Set = Q2_FULL_SETS[Math.floor(Math.random() * Q2_FULL_SETS.length)];
-  const q3Set = Q3_FULL_SETS[Math.floor(Math.random() * Q3_FULL_SETS.length)];
+  const q2Set = pickLeastUsed(Q2_FULL_SETS, q2Count, 1)[0];
+  const q3Set = pickLeastUsed(Q3_FULL_SETS, q3Count, 1)[0];
 
   return {
     id: `mock-rand-${Date.now()}`,

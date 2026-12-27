@@ -75,6 +75,8 @@ export interface MockExamSet {
   title: string;
   description: string;
   difficultyLabel: string;
+  category?: 'expected' | 'past_style';
+  sourceNote?: string;
   q1Ids: string[]; // 15 items × 3pt = 45pt
   q2Id: string; // 25pt
   q3Id: string; // 30pt

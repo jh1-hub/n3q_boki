@@ -6,6 +6,10 @@ import {
   isDynamicQuestionId,
 } from '../data/dynamicJournalTemplates';
 import { JOURNAL_QUESTIONS, normalizeQ1Topic, Q1_TOPIC_ORDER } from '../data/journalQuestions';
+import {
+  buildDynamicTableQueue,
+  DYNAMIC_TABLE_TEMPLATES,
+} from '../data/dynamicTableTemplates';
 import { Q2_FULL_SETS, Q2_MINI_QUESTIONS, Q3_FULL_SETS, Q3_MINI_QUESTIONS } from '../data/tableUnits';
 import type { AttemptRecord, Difficulty, SectionType } from '../types';
 import { getDifficultyLabel } from '../utils/studyEngine';
@@ -188,6 +192,32 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
 
       {activeTab === 'q2' && (
         <div className="space-y-5">
+          {/* Dynamic Q2 calculation drill */}
+          <button
+            type="button"
+            onClick={() =>
+              onStartQueue(
+                '第2問 数値変動チャレンジ（6問）',
+                'topic',
+                buildDynamicTableQueue('q2', 6)
+              )
+            }
+            className="w-full text-left rounded-2xl border-2 border-teal-300 bg-teal-50/80 px-4 py-3.5 hover:bg-teal-100/70 hover:border-[#0F766E] transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0F766E] text-white shrink-0">
+                <Shuffle className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-teal-950">ランダム数値チャレンジ</p>
+                <p className="text-xs text-teal-900/80 mt-0.5">
+                  全{DYNAMIC_TABLE_TEMPLATES.filter((t) => t.section === 'q2').length}種（有高帳・小口現金・当座借越・売却・配当）
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#0F766E] shrink-0" />
+          </button>
+
           <div className="space-y-2.5">
             <h2 className="text-sm font-semibold text-slate-800">大問セット（各25点・表全体/空欄切替）</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -234,24 +264,28 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
               </button>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
-              {Q2_MINI_QUESTIONS.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() =>
-                    onStartQueue(u.title, 'topic', [{ section: 'q2', id: u.id }])
-                  }
-                  className="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between min-h-[52px]"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{u.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {u.topic} · {getDifficultyLabel(u.difficulty)}
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                </button>
-              ))}
+              {Q2_MINI_QUESTIONS.map((u) => {
+                const rate = statsForIds([u.id]);
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() =>
+                      onStartQueue(u.title, 'topic', [{ section: 'q2', id: u.id }])
+                    }
+                    className="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between min-h-[52px]"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">{u.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {u.topic} · {getDifficultyLabel(u.difficulty)} ·{' '}
+                        {rate !== null ? `正答率 ${rate}%` : '未解答'}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -259,6 +293,32 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
 
       {activeTab === 'q3' && (
         <div className="space-y-5">
+          {/* Dynamic Q3 calculation drill */}
+          <button
+            type="button"
+            onClick={() =>
+              onStartQueue(
+                '第3問 数値変動チャレンジ（6問）',
+                'topic',
+                buildDynamicTableQueue('q3', 6)
+              )
+            }
+            className="w-full text-left rounded-2xl border-2 border-teal-300 bg-teal-50/80 px-4 py-3.5 hover:bg-teal-100/70 hover:border-[#0F766E] transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0F766E] text-white shrink-0">
+                <Shuffle className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-teal-950">ランダム数値チャレンジ</p>
+                <p className="text-xs text-teal-900/80 mt-0.5">
+                  全{DYNAMIC_TABLE_TEMPLATES.filter((t) => t.section === 'q3').length}種（売上原価・貸倒繰入/戻入・償却・経過勘定・法人税）
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#0F766E] shrink-0" />
+          </button>
+
           <div className="space-y-2.5">
             <h2 className="text-sm font-semibold text-slate-800">大問セット（各30点・精算表/財務諸表）</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -305,24 +365,28 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
               </button>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
-              {Q3_MINI_QUESTIONS.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() =>
-                    onStartQueue(u.title, 'topic', [{ section: 'q3', id: u.id }])
-                  }
-                  className="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between min-h-[52px]"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{u.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {u.topic} · {getDifficultyLabel(u.difficulty)}
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                </button>
-              ))}
+              {Q3_MINI_QUESTIONS.map((u) => {
+                const rate = statsForIds([u.id]);
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() =>
+                      onStartQueue(u.title, 'topic', [{ section: 'q3', id: u.id }])
+                    }
+                    className="w-full px-4 py-3 text-left hover:bg-slate-50 flex items-center justify-between min-h-[52px]"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">{u.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {u.topic} · {getDifficultyLabel(u.difficulty)} ·{' '}
+                        {rate !== null ? `正答率 ${rate}%` : '未解答'}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -41,11 +41,21 @@ const EXAM_DURATION_SEC = 60 * 60;
 /* ===================== SELECT SCREEN ===================== */
 export const MockSelectView: React.FC<{
   settings: AppSettings;
+  mockExams?: MockExamRecord[];
   onUpdateSettings: (next: AppSettings) => void;
   hasDraft: boolean;
   onResumeDraft: () => void;
   onStartExam: (set: MockExamSet, kind: 'fixed' | 'random') => void;
-}> = ({ settings, onUpdateSettings, hasDraft, onResumeDraft, onStartExam }) => {
+}> = ({ settings, mockExams = [], onUpdateSettings, hasDraft, onResumeDraft, onStartExam }) => {
+  const pastStyleExams = useMemo(
+    () => FIXED_MOCK_EXAMS.filter((s) => s.category === 'past_style'),
+    []
+  );
+  const expectedExams = useMemo(
+    () => FIXED_MOCK_EXAMS.filter((s) => s.category !== 'past_style'),
+    []
+  );
+
   return (
     <div className="space-y-6 fade-in-fast">
       <div>
@@ -101,18 +111,54 @@ export const MockSelectView: React.FC<{
         </div>
         <button
           type="button"
-          onClick={() => onStartExam(generateRandomMockExam(), 'random')}
+          onClick={() => onStartExam(generateRandomMockExam(mockExams), 'random')}
           className="min-h-[46px] px-5 rounded-xl bg-[#1E3A8A] text-white text-sm font-semibold hover:bg-blue-900 whitespace-nowrap shrink-0"
         >
           ランダム模試を開始
         </button>
       </div>
 
-      {/* Fixed Sets */}
+      {/* Past-Style Sets */}
+      {pastStyleExams.length > 0 && (
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-800">
+              過去問類題模試（{pastStyleExams.length}セット）
+            </h2>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              ※第157回以降の本試験問題は非公開のため、公式サンプル問題・過去の定番形式・出題傾向をもとに作成したオリジナル類題です。
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {pastStyleExams.map((set) => (
+              <button
+                key={set.id}
+                type="button"
+                onClick={() => onStartExam(set, 'fixed')}
+                className="text-left rounded-2xl border border-teal-200/80 bg-white p-5 hover:border-teal-500 transition-colors flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-1.5">
+                  <p className="text-xs text-slate-500">{set.difficultyLabel} · 60分</p>
+                  <h3 className="text-base font-semibold text-slate-900">{set.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{set.description}</p>
+                </div>
+                <div className="flex items-center justify-between text-xs font-semibold text-[#0F766E] pt-2 border-t border-slate-100">
+                  <span>試験を開始する</span>
+                  <ChevronRight className="w-4 h-4" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Fixed Expected Sets */}
       <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-800">固定予想模試セット</h2>
+        <h2 className="text-sm font-semibold text-slate-800">
+          固定予想模試セット（{expectedExams.length}セット）
+        </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {FIXED_MOCK_EXAMS.map((set) => (
+          {expectedExams.map((set) => (
             <button
               key={set.id}
               type="button"
@@ -287,22 +333,37 @@ export const MockExamActiveView: React.FC<{
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 overflow-x-auto">
           <div className="flex items-center gap-1">
             {[
-              { id: 'q1' as const, label: `第1問 (${q1AnsweredCount}/${q1List.length})` },
-              { id: 'q2' as const, label: `第2問 (${q2AnsweredCount}/${q2Unit.blanks.length})` },
-              { id: 'q3' as const, label: `第3問 (${q3AnsweredCount}/${q3Unit.blanks.length})` },
-              { id: 'overview' as const, label: '解答状況確認' },
+              {
+                id: 'q1' as const,
+                label: `第1問 (${q1AnsweredCount}/${q1List.length})`,
+                hasFlag: q1List.some((q) => !!draft.flagged[`q1-${q.id}`]),
+              },
+              {
+                id: 'q2' as const,
+                label: `第2問 (${q2AnsweredCount}/${q2Unit.blanks.length})`,
+                hasFlag: !!draft.flagged[`q2-${q2Unit.id}`],
+              },
+              {
+                id: 'q3' as const,
+                label: `第3問 (${q3AnsweredCount}/${q3Unit.blanks.length})`,
+                hasFlag: !!draft.flagged[`q3-${q3Unit.id}`],
+              },
+              { id: 'overview' as const, label: '解答状況確認', hasFlag: false },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setSectionTab(tab.id)}
-                className={`px-3 min-h-[44px] text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 min-h-[44px] text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                   sectionTab === tab.id
                     ? 'border-[#1E3A8A] text-[#1E3A8A] bg-blue-50/40'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                {tab.hasFlag && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-label="見直しあり" />
+                )}
               </button>
             ))}
           </div>
@@ -458,30 +519,50 @@ export const MockExamActiveView: React.FC<{
 
         {sectionTab === 'q2' && (
           <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
-            <div className="border-b border-slate-200 pb-3">
-              <p className="text-xs text-slate-500">第2問（25点）</p>
-              <h2
-                className={`font-bold text-slate-900 mt-0.5 ${
-                  questionFontSize === 'sm'
-                    ? 'text-sm sm:text-base'
-                    : questionFontSize === 'lg'
-                    ? 'text-lg sm:text-xl'
-                    : 'text-base sm:text-lg'
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <p className="text-xs text-slate-500">第2問（25点）</p>
+                <h2
+                  className={`font-bold text-slate-900 mt-0.5 ${
+                    questionFontSize === 'sm'
+                      ? 'text-sm sm:text-base'
+                      : questionFontSize === 'lg'
+                      ? 'text-lg sm:text-xl'
+                      : 'text-base sm:text-lg'
+                  }`}
+                >
+                  {q2Unit.title}
+                </h2>
+                <p
+                  className={`text-slate-700 mt-1 ${
+                    questionFontSize === 'sm'
+                      ? 'text-xs'
+                      : questionFontSize === 'lg'
+                      ? 'text-sm sm:text-base leading-relaxed'
+                      : 'text-xs sm:text-sm'
+                  }`}
+                >
+                  {q2Unit.prompt}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const flagKey = `q2-${q2Unit.id}`;
+                  onSaveDraft({
+                    ...draft,
+                    flagged: { ...draft.flagged, [flagKey]: !draft.flagged[flagKey] },
+                  });
+                }}
+                className={`min-h-[36px] px-2.5 rounded border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
+                  draft.flagged[`q2-${q2Unit.id}`]
+                    ? 'bg-amber-50 border-amber-400 text-amber-800'
+                    : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                {q2Unit.title}
-              </h2>
-              <p
-                className={`text-slate-700 mt-1 ${
-                  questionFontSize === 'sm'
-                    ? 'text-xs'
-                    : questionFontSize === 'lg'
-                    ? 'text-sm sm:text-base leading-relaxed'
-                    : 'text-xs sm:text-sm'
-                }`}
-              >
-                {q2Unit.prompt}
-              </p>
+                <Flag className="w-3.5 h-3.5" />
+                <span>見直す</span>
+              </button>
             </div>
 
             <TableUnitView
@@ -494,6 +575,8 @@ export const MockExamActiveView: React.FC<{
               onOpenCalc={onOpenCalc}
               showCalcButton={!hideCalc}
             />
+
+            <JournalMemoPad key={`exam-memo-q2-${q2Unit.id}`} examMode />
 
             <div className="flex justify-between pt-3 border-t border-slate-200">
               <button
@@ -516,30 +599,50 @@ export const MockExamActiveView: React.FC<{
 
         {sectionTab === 'q3' && (
           <section className="bg-white border border-slate-300 rounded p-4 sm:p-6 space-y-4">
-            <div className="border-b border-slate-200 pb-3">
-              <p className="text-xs text-slate-500">第3問（30点）</p>
-              <h2
-                className={`font-bold text-slate-900 mt-0.5 ${
-                  questionFontSize === 'sm'
-                    ? 'text-sm sm:text-base'
-                    : questionFontSize === 'lg'
-                    ? 'text-lg sm:text-xl'
-                    : 'text-base sm:text-lg'
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <p className="text-xs text-slate-500">第3問（30点）</p>
+                <h2
+                  className={`font-bold text-slate-900 mt-0.5 ${
+                    questionFontSize === 'sm'
+                      ? 'text-sm sm:text-base'
+                      : questionFontSize === 'lg'
+                      ? 'text-lg sm:text-xl'
+                      : 'text-base sm:text-lg'
+                  }`}
+                >
+                  {q3Unit.title}
+                </h2>
+                <p
+                  className={`text-slate-700 mt-1 ${
+                    questionFontSize === 'sm'
+                      ? 'text-xs'
+                      : questionFontSize === 'lg'
+                      ? 'text-sm sm:text-base leading-relaxed'
+                      : 'text-xs sm:text-sm'
+                  }`}
+                >
+                  {q3Unit.prompt}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const flagKey = `q3-${q3Unit.id}`;
+                  onSaveDraft({
+                    ...draft,
+                    flagged: { ...draft.flagged, [flagKey]: !draft.flagged[flagKey] },
+                  });
+                }}
+                className={`min-h-[36px] px-2.5 rounded border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
+                  draft.flagged[`q3-${q3Unit.id}`]
+                    ? 'bg-amber-50 border-amber-400 text-amber-800'
+                    : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                {q3Unit.title}
-              </h2>
-              <p
-                className={`text-slate-700 mt-1 ${
-                  questionFontSize === 'sm'
-                    ? 'text-xs'
-                    : questionFontSize === 'lg'
-                    ? 'text-sm sm:text-base leading-relaxed'
-                    : 'text-xs sm:text-sm'
-                }`}
-              >
-                {q3Unit.prompt}
-              </p>
+                <Flag className="w-3.5 h-3.5" />
+                <span>見直す</span>
+              </button>
             </div>
 
             <TableUnitView
@@ -552,6 +655,8 @@ export const MockExamActiveView: React.FC<{
               onOpenCalc={onOpenCalc}
               showCalcButton={!hideCalc}
             />
+
+            <JournalMemoPad key={`exam-memo-q3-${q3Unit.id}`} examMode />
 
             <div className="flex justify-between pt-3 border-t border-slate-200">
               <button
@@ -580,7 +685,15 @@ export const MockExamActiveView: React.FC<{
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
               <div className="border border-slate-200 rounded p-4 space-y-2">
-                <p className="font-semibold text-slate-900">第1問 仕訳（45点）</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">第1問 仕訳（45点）</p>
+                  {q1List.filter((q) => !!draft.flagged[`q1-${q.id}`]).length > 0 && (
+                    <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1">
+                      <Flag className="w-3 h-3" />
+                      {q1List.filter((q) => !!draft.flagged[`q1-${q.id}`]).length}
+                    </span>
+                  )}
+                </div>
                 <p className="font-mono tabular-nums text-lg font-bold text-slate-900">
                   {q1AnsweredCount} / {q1List.length} 入力済
                 </p>
@@ -593,7 +706,15 @@ export const MockExamActiveView: React.FC<{
                 </button>
               </div>
               <div className="border border-slate-200 rounded p-4 space-y-2">
-                <p className="font-semibold text-slate-900">第2問 帳簿（25点）</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">第2問 帳簿（25点）</p>
+                  {draft.flagged[`q2-${q2Unit.id}`] && (
+                    <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1">
+                      <Flag className="w-3 h-3" />
+                      見直し
+                    </span>
+                  )}
+                </div>
                 <p className="font-mono tabular-nums text-lg font-bold text-slate-900">
                   {q2AnsweredCount} / {q2Unit.blanks.length} 入力済
                 </p>
@@ -606,7 +727,15 @@ export const MockExamActiveView: React.FC<{
                 </button>
               </div>
               <div className="border border-slate-200 rounded p-4 space-y-2">
-                <p className="font-semibold text-slate-900">第3問 決算（30点）</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-900">第3問 決算（30点）</p>
+                  {draft.flagged[`q3-${q3Unit.id}`] && (
+                    <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1">
+                      <Flag className="w-3 h-3" />
+                      見直し
+                    </span>
+                  )}
+                </div>
                 <p className="font-mono tabular-nums text-lg font-bold text-slate-900">
                   {q3AnsweredCount} / {q3Unit.blanks.length} 入力済
                 </p>

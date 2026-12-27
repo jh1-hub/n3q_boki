@@ -5,6 +5,18 @@ import {
   Q3_FULL_SETS_EXTRA,
   Q3_MINI_QUESTIONS_EXTRA,
 } from './tableUnitsExtra';
+import {
+  Q2_FULL_SETS_PAST_STYLE,
+  Q3_FULL_SETS_PAST_STYLE,
+} from './tableUnitsPastStyle';
+import {
+  Q2_FULL_SETS_DEEP,
+  Q3_FULL_SETS_DEEP,
+} from './tableUnitsDeep';
+import {
+  isDynamicTableUnitId,
+  resolveDynamicTableUnit,
+} from './dynamicTableTemplates';
 
 const V = '1.0.0';
 const YEAR = 2027;
@@ -772,7 +784,8 @@ const Q3_FULL_SETS_BASE: TableUnit[] = [
     title: '損益計算書・貸借対照表の作成',
     prompt: '決算整理前残高試算表と決算整理事項から、損益計算書(P/L)および貸借対照表(B/S)の空欄を埋めなさい。（単位：円）',
     notes: [
-      '整理前主要残高: 売掛金400,000 / 繰越商品100,000 / 建物1,200,000 / 建物累計240,000 / 貸倒引当金3,000 / 仕入1,800,000 / 受取手数料120,000 / 売上2,680,000 / 給料560,000 / 水道光熱費90,000 / 広告宣伝費150,000 / 繰越利益剰余金277,000',
+      '整理前借方: 現金預金700,000 / 売掛金400,000 / 繰越商品100,000 / 建物1,200,000 / 仕入1,800,000 / 給料560,000 / 水道光熱費90,000 / 広告宣伝費150,000（計5,000,000）',
+      '整理前貸方: 買掛金380,000 / 借入金300,000 / 貸倒引当金3,000 / 建物減価償却累計額240,000 / 資本金1,000,000 / 繰越利益剰余金277,000 / 売上2,680,000 / 受取手数料120,000（計5,000,000）',
       '1. 期末商品棚卸高 ¥140,000',
       '2. 売掛金3%に貸倒引当金設定（差額補充法）',
       '3. 建物減価償却: 原価¥1,200,000、残存0、耐用20年（定額法）',
@@ -1264,11 +1277,15 @@ const Q3_MINI_QUESTIONS_BASE: TableUnit[] = [
 export const Q2_FULL_SETS: TableUnit[] = [
   ...Q2_FULL_SETS_BASE,
   ...Q2_FULL_SETS_EXTRA,
+  ...Q2_FULL_SETS_PAST_STYLE,
+  ...Q2_FULL_SETS_DEEP,
 ];
 
 export const Q3_FULL_SETS: TableUnit[] = [
   ...Q3_FULL_SETS_BASE,
   ...Q3_FULL_SETS_EXTRA,
+  ...Q3_FULL_SETS_PAST_STYLE,
+  ...Q3_FULL_SETS_DEEP,
 ];
 
 export const Q2_MINI_QUESTIONS: TableUnit[] = [
@@ -1287,3 +1304,10 @@ export const ALL_TABLE_UNITS: TableUnit[] = [
   ...Q2_MINI_QUESTIONS,
   ...Q3_MINI_QUESTIONS,
 ];
+
+export function resolveTableUnit(id: string): TableUnit | undefined {
+  if (isDynamicTableUnitId(id)) {
+    return resolveDynamicTableUnit(id);
+  }
+  return ALL_TABLE_UNITS.find((u) => u.id === id);
+}

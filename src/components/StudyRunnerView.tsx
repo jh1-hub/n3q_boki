@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { CARD_MAP } from '../data/cardCatalog';
 import { resolveJournalQuestion } from '../data/journalQuestions';
-import { ALL_TABLE_UNITS } from '../data/tableUnits';
+import { resolveTableUnit } from '../data/tableUnits';
 import type {
   AttemptRecord,
   CardOwnedRecord,
@@ -152,9 +152,7 @@ export const StudyRunnerView: React.FC<Props> = ({
   );
   const currentTable: TableUnit | undefined = useMemo(
     () =>
-      item && item.section !== 'q1'
-        ? ALL_TABLE_UNITS.find((u) => u.id === item.id)
-        : undefined,
+      item && item.section !== 'q1' ? resolveTableUnit(item.id) : undefined,
     [item]
   );
 
@@ -323,9 +321,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               const qJournal =
                 qItem.section === 'q1' ? resolveJournalQuestion(qItem.id) : undefined;
               const qTable =
-                qItem.section !== 'q1'
-                  ? ALL_TABLE_UNITS.find((u) => u.id === qItem.id)
-                  : undefined;
+                qItem.section !== 'q1' ? resolveTableUnit(qItem.id) : undefined;
               const meta = qJournal ?? qTable;
               if (!meta) return null;
 
@@ -709,17 +705,20 @@ export const StudyRunnerView: React.FC<Props> = ({
         )}
 
         {currentTable && tAns && (
-          <TableUnitView
-            unit={currentTable}
-            answer={tAns}
-            onChange={(next) => setTableAnswers((p) => ({ ...p, [key]: next }))}
-            mode="study"
-            graded={isGraded}
-            fontSize={questionFontSize}
-            blankResults={tResult?.blankResults}
-            onFocusAmount={onFocusAmount}
-            onOpenCalc={onOpenCalc}
-          />
+          <>
+            <TableUnitView
+              unit={currentTable}
+              answer={tAns}
+              onChange={(next) => setTableAnswers((p) => ({ ...p, [key]: next }))}
+              mode="study"
+              graded={isGraded}
+              fontSize={questionFontSize}
+              blankResults={tResult?.blankResults}
+              onFocusAmount={onFocusAmount}
+              onOpenCalc={onOpenCalc}
+            />
+            {!isGraded && <JournalMemoPad key={`memo-table-${key}`} />}
+          </>
         )}
 
         {/* Concise Result + Expandable Detailed Explanation */}
