@@ -20,7 +20,7 @@ import type {
   MockExamRecord,
   ReviewItem,
 } from '../types';
-import type { DailyJournalDraft } from '../utils/db';
+import type { DailyJournalDraft, StudySessionDraft } from '../utils/db';
 import {
   computeLearningStreak,
   computeSectionAccuracy,
@@ -41,6 +41,7 @@ interface Props {
   examDate: string | null;
   hasExamDraft: boolean;
   dailyDraft: DailyJournalDraft | null;
+  studyDraft?: StudySessionDraft | null;
   onChangeExamDate: (date: string | null) => void;
   onStartQuick: () => void;
   onStartDaily: () => void;
@@ -48,6 +49,8 @@ interface Props {
   onStartTargetedFive: () => void;
   onStartReview: () => void;
   onResumeExam: () => void;
+  onResumeStudyDraft?: () => void;
+  onDiscardStudyDraft?: () => void;
   onOpenCards: () => void;
   onNavigate: (view: AppView) => void;
 }
@@ -60,6 +63,7 @@ export const HomeView: React.FC<Props> = ({
   examDate,
   hasExamDraft,
   dailyDraft,
+  studyDraft,
   onChangeExamDate,
   onStartQuick,
   onStartDaily,
@@ -67,6 +71,8 @@ export const HomeView: React.FC<Props> = ({
   onStartTargetedFive,
   onStartReview,
   onResumeExam,
+  onResumeStudyDraft,
+  onDiscardStudyDraft,
   onOpenCards,
   onNavigate,
 }) => {
@@ -432,6 +438,37 @@ export const HomeView: React.FC<Props> = ({
           >
             再開する
           </button>
+        </div>
+      )}
+
+      {/* Resume strip for manually saved non-daily study session */}
+      {studyDraft && onResumeStudyDraft && (
+        <div className="rounded-xl border border-slate-300 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0 text-sm text-slate-900">
+            <p className="font-medium truncate">保存した演習：{studyDraft.title}</p>
+            <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+              進捗 {studyDraft.results.length}/{studyDraft.queue.length}問 ·{' '}
+              {studyDraft.index + 1}問目から再開
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onDiscardStudyDraft && (
+              <button
+                type="button"
+                onClick={onDiscardStudyDraft}
+                className="min-h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-slate-600 text-xs font-medium whitespace-nowrap hover:bg-slate-50"
+              >
+                破棄
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onResumeStudyDraft}
+              className="min-h-[36px] px-3.5 rounded-lg bg-[#0F766E] text-white text-xs font-semibold whitespace-nowrap hover:bg-teal-800"
+            >
+              続きから再開
+            </button>
+          </div>
         </div>
       )}
 

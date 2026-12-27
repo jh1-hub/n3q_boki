@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -23,11 +24,12 @@ import type {
   TableUnit,
   TableUserAnswer,
 } from '../types';
-import type { DailyJournalDraft } from '../utils/db';
+import type { DailyJournalDraft, StudySessionDraft } from '../utils/db';
 import {
   emptyJournalAnswer,
   emptyTableAnswer,
   formatNumber,
+  getJournalIncompleteIssues,
   gradeJournalQuestion,
   gradeTableUnit,
 } from '../utils/scoring';
@@ -44,6 +46,7 @@ export interface StudySession {
   mode: 'today' | 'quick' | 'topic' | 'review';
   queue: { section: SectionType; id: string }[];
   initialDraft?: DailyJournalDraft | null;
+  initialStudyDraft?: StudySessionDraft | null;
 }
 
 const PROMPT_FONT_CLASS: Record<QuestionFontSize, string> = {
@@ -69,6 +72,9 @@ interface Props {
   onAwardCard: (cardId: string) => void;
   onOpenCards?: () => void;
   onSaveDailyDraft?: (draft: DailyJournalDraft | null) => void;
+  existingStudyDraft?: StudySessionDraft | null;
+  onSaveStudyDraft?: (draft: StudySessionDraft | null) => void;
+  onRegisterExitGuard?: (fn: ((proceed: () => void) => void) | null) => void;
   onStartNewDaily?: (excludeIds?: string[]) => void;
   quickCorrectCount?: number;
   onResetQuickCounter?: () => void;
@@ -89,6 +95,9 @@ export const StudyRunnerView: React.FC<Props> = ({
   onAwardCard,
   onOpenCards,
   onSaveDailyDraft,
+  existingStudyDraft,
+  onSaveStudyDraft,
+  onRegisterExitGuard,
   onStartNewDaily,
   quickCorrectCount = 0,
   onResetQuickCounter,
@@ -100,24 +109,31 @@ export const StudyRunnerView: React.FC<Props> = ({
   const isDaily = session.mode === 'today';
   const isQuick = session.mode === 'quick';
   const draft = isDaily ? session.initialDraft : null;
-  const [index, setIndex] = useState(() =>
-    draft ? Math.min(Math.max(0, draft.index), Math.max(0, session.queue.length - 1)) : 0
-  );
+  const sDraft = !isDaily ? session.initialStudyDraft : null;
+  const [index, setIndex] = useState(() => {
+    const startIdx = draft?.index ?? sDraft?.index ?? 0;
+    return Math.min(Math.max(0, startIdx), Math.max(0, session.queue.length - 1));
+  });
   const [journalAnswers, setJournalAnswers] = useState<Record<string, JournalUserAnswer>>(
-    () => draft?.journalAnswers ?? {}
+    () => draft?.journalAnswers ?? sDraft?.journalAnswers ?? {}
   );
-  const [tableAnswers, setTableAnswers] = useState<Record<string, TableUserAnswer>>({});
+  const [tableAnswers, setTableAnswers] = useState<Record<string, TableUserAnswer>>(
+    () => sDraft?.tableAnswers ?? {}
+  );
   const [gradedMap, setGradedMap] = useState<Record<string, boolean>>(
-    () => draft?.gradedMap ?? {}
+    () => draft?.gradedMap ?? sDraft?.gradedMap ?? {}
   );
   const [showDetail, setShowDetail] = useState(false);
   const [showGacha, setShowGacha] = useState(false);
   const [awardedCardId, setAwardedCardId] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const [showSavePrompt, setShowSavePrompt] = useState(false);
+  const [blankWarning, setBlankWarning] = useState<string[] | null>(null);
+  const pendingExitActionRef = useRef<(() => void) | null>(null);
   const [expandedReviewMap, setExpandedReviewMap] = useState<Record<string, boolean>>({});
   const [results, setResults] = useState<
     { id: string; isCorrect: boolean; earned: number; max: number }[]
-  >(() => draft?.results ?? []);
+  >(() => draft?.results ?? sDraft?.results ?? []);
 
   const persistDailyProgress = (
     nextIndex: number,
@@ -146,6 +162,76 @@ export const StudyRunnerView: React.FC<Props> = ({
   useEffect(() => {
     questionStartRef.current = Date.now();
   }, [session.sessionKey, index, item?.id]);
+
+  const hasNonDailyProgress = useMemo(() => {
+    if (isDaily || finished) return false;
+    if (index > 0) return true;
+    if (Object.values(gradedMap).some(Boolean)) return true;
+    const hasJournalInput = Object.values(journalAnswers).some(
+      (a) =>
+        a.debit.some((l) => l.account.trim() !== '' || l.amount.trim() !== '') ||
+        a.credit.some((l) => l.account.trim() !== '' || l.amount.trim() !== '')
+    );
+    if (hasJournalInput) return true;
+    return Object.values(tableAnswers).some((t) =>
+      Object.values(t.blanks).some((v) => v.trim() !== '')
+    );
+  }, [isDaily, finished, index, gradedMap, journalAnswers, tableAnswers]);
+
+  const exitGuardRef = useRef<(proceed: () => void) => void>(() => {});
+  exitGuardRef.current = (proceed: () => void) => {
+    if (isDaily || finished || !hasNonDailyProgress || !onSaveStudyDraft) {
+      proceed();
+      return;
+    }
+    pendingExitActionRef.current = proceed;
+    setShowSavePrompt(true);
+  };
+
+  useEffect(() => {
+    if (!onRegisterExitGuard) return;
+    if (isDaily || finished) {
+      onRegisterExitGuard(null);
+      return;
+    }
+    onRegisterExitGuard((proceed) => exitGuardRef.current(proceed));
+    return () => onRegisterExitGuard(null);
+  }, [onRegisterExitGuard, isDaily, finished]);
+
+  const handleConfirmSaveAndExit = () => {
+    if (!isDaily && session.mode !== 'today' && onSaveStudyDraft) {
+      onSaveStudyDraft({
+        sessionKey: session.sessionKey,
+        title: session.title,
+        mode: session.mode,
+        queue: session.queue,
+        index,
+        journalAnswers,
+        tableAnswers,
+        gradedMap,
+        results,
+        updatedAt: Date.now(),
+      });
+    }
+    setShowSavePrompt(false);
+    const proceed = pendingExitActionRef.current;
+    pendingExitActionRef.current = null;
+    if (proceed) proceed();
+    else onExit();
+  };
+
+  const handleDiscardAndExit = () => {
+    setShowSavePrompt(false);
+    const proceed = pendingExitActionRef.current;
+    pendingExitActionRef.current = null;
+    if (proceed) proceed();
+    else onExit();
+  };
+
+  const handleCancelExit = () => {
+    setShowSavePrompt(false);
+    pendingExitActionRef.current = null;
+  };
 
   const currentJournal: JournalQuestion | undefined = useMemo(
     () => (item?.section === 'q1' ? resolveJournalQuestion(item.id) : undefined),
@@ -498,8 +584,9 @@ export const StudyRunnerView: React.FC<Props> = ({
   const jResult = isGraded && currentJournal ? gradeJournalQuestion(currentJournal, jAns) : undefined;
   const tResult = isGraded && currentTable ? gradeTableUnit(currentTable, tAns) : undefined;
 
-  const handleGrade = () => {
+  const performGrade = () => {
     if (isGraded) return;
+    setBlankWarning(null);
     const durationSec = Math.min(
       600,
       Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000))
@@ -566,11 +653,42 @@ export const StudyRunnerView: React.FC<Props> = ({
     persistDailyProgress(index, journalAnswers, nextGradedMap, nextResults);
   };
 
+  const handleGrade = () => {
+    if (isGraded) return;
+    if (currentJournal && jAns) {
+      const issues = getJournalIncompleteIssues(jAns);
+      if (issues.length > 0) {
+        setBlankWarning(issues);
+        return;
+      }
+    } else if (currentTable && tAns) {
+      const emptyBlanks = currentTable.blanks.filter(
+        (b) => (tAns.blanks[b.id] ?? '').trim() === ''
+      );
+      if (emptyBlanks.length > 0) {
+        const preview = emptyBlanks
+          .slice(0, 4)
+          .map((b) => b.label)
+          .join('・');
+        const suffix = emptyBlanks.length > 4 ? ` ほか${emptyBlanks.length - 4}件` : '';
+        setBlankWarning([
+          `未入力の空欄が ${emptyBlanks.length} か所あります。`,
+          `対象：${preview}${suffix}`,
+        ]);
+        return;
+      }
+    }
+    performGrade();
+  };
+
   const handleNext = () => {
     setShowDetail(false);
     if (index + 1 >= session.queue.length) {
       if (session.mode === 'today' && onSaveDailyDraft) {
         onSaveDailyDraft(null);
+      }
+      if (session.mode !== 'today' && session.initialStudyDraft && onSaveStudyDraft) {
+        onSaveStudyDraft(null);
       }
       const correctCount = results.filter((r) => r.isCorrect).length;
       const shouldQuickReward =
@@ -597,7 +715,7 @@ export const StudyRunnerView: React.FC<Props> = ({
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={onExit}
+          onClick={() => exitGuardRef.current(onExit)}
           className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 min-h-[38px] whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -888,6 +1006,108 @@ export const StudyRunnerView: React.FC<Props> = ({
           )}
         </div>
       </div>
+
+      {/* Blank / Incomplete Fields Warning Modal */}
+      {blankWarning && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-3 sm:p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="blank-warning-dialog-title"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white border border-amber-200 shadow-xl p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1.5 min-w-0">
+                <h2
+                  id="blank-warning-dialog-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  未入力の項目があります
+                </h2>
+                <ul className="text-xs text-slate-700 space-y-1 leading-relaxed">
+                  {blankWarning.map((msg, i) => (
+                    <li key={i}>{msg}</li>
+                  ))}
+                </ul>
+                <p className="text-[11px] text-slate-500">
+                  このまま採点すると、未入力の部分は不正解になります。
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setBlankWarning(null)}
+                className="w-full min-h-[44px] rounded-xl bg-[#0F766E] text-white text-sm font-semibold hover:bg-teal-800 transition-colors"
+              >
+                戻って入力する
+              </button>
+              <button
+                type="button"
+                onClick={performGrade}
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+              >
+                このまま採点する
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Save Progress Modal (non-daily modes only) */}
+      {showSavePrompt && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-3 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="save-draft-dialog-title"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-xl p-5 space-y-4">
+            <div className="space-y-1.5">
+              <h2
+                id="save-draft-dialog-title"
+                className="text-base font-bold text-slate-900"
+              >
+                進捗を保存しますか？
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                「{session.title}」の入力・解答状況（{results.length}/{session.queue.length}問 完了）を保存すると、あとから続きを再開できます。
+              </p>
+              {existingStudyDraft && existingStudyDraft.sessionKey !== session.sessionKey && (
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                  ※保存中の「{existingStudyDraft.title}」は上書きされます。
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleConfirmSaveAndExit}
+                className="w-full min-h-[44px] rounded-xl bg-[#0F766E] text-white text-sm font-semibold hover:bg-teal-800 transition-colors"
+              >
+                保存して終了
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardAndExit}
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+              >
+                保存せずに終了
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelExit}
+                className="w-full min-h-[38px] rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
+              >
+                学習を続ける
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

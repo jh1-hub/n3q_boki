@@ -12,10 +12,14 @@ import {
 } from '../data/dynamicTableTemplates';
 import { Q2_FULL_SETS, Q2_MINI_QUESTIONS, Q3_FULL_SETS, Q3_MINI_QUESTIONS } from '../data/tableUnits';
 import type { AttemptRecord, Difficulty, SectionType } from '../types';
+import type { StudySessionDraft } from '../utils/db';
 import { getDifficultyLabel } from '../utils/studyEngine';
 
 interface Props {
   attempts: AttemptRecord[];
+  studyDraft?: StudySessionDraft | null;
+  onResumeStudyDraft?: () => void;
+  onDiscardStudyDraft?: () => void;
   onStartQueue: (
     title: string,
     mode: 'topic',
@@ -23,7 +27,13 @@ interface Props {
   ) => void;
 }
 
-export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
+export const TopicsView: React.FC<Props> = ({
+  attempts,
+  studyDraft,
+  onResumeStudyDraft,
+  onDiscardStudyDraft,
+  onStartQueue,
+}) => {
   const [activeTab, setActiveTab] = useState<SectionType>('q1');
 
   const rawTopics = Array.from(new Set(JOURNAL_QUESTIONS.map((q) => q.topic)));
@@ -91,6 +101,35 @@ export const TopicsView: React.FC<Props> = ({ attempts, onStartQueue }) => {
           苦手論点や本番形式の大問セットを集中演習できます。
         </p>
       </div>
+
+      {studyDraft && onResumeStudyDraft && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0 text-sm text-slate-900">
+            <p className="font-medium truncate">途中保存：{studyDraft.title}</p>
+            <p className="text-xs text-slate-600 mt-0.5 font-mono tabular-nums">
+              {studyDraft.results.length}/{studyDraft.queue.length}問 完了 · {studyDraft.index + 1}問目から再開
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onDiscardStudyDraft && (
+              <button
+                type="button"
+                onClick={onDiscardStudyDraft}
+                className="min-h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-slate-600 text-xs font-medium whitespace-nowrap hover:bg-slate-50"
+              >
+                破棄
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onResumeStudyDraft}
+              className="min-h-[36px] px-3.5 rounded-lg bg-[#0F766E] text-white text-xs font-semibold whitespace-nowrap hover:bg-teal-800"
+            >
+              続きから再開
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Section segmented tabs */}
       <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-full sm:w-auto">

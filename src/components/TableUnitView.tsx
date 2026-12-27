@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   CheckCircle2,
@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Maximize2,
+  Minimize2,
   Table2,
   Target,
   XCircle,
@@ -114,6 +116,94 @@ const COMPACT_INPUT_CLASS: Record<QuestionFontSize, string> = {
   lg: 'min-h-[42px] px-2.5 text-sm rounded',
 };
 
+interface FitScaleBoxProps {
+  fit: boolean;
+  measureKey: string;
+  onScaleChange?: (scale: number, overflows: boolean) => void;
+  className?: string;
+  children: React.ReactNode;
+}
+
+const FitScaleBox: React.FC<FitScaleBoxProps> = ({
+  fit,
+  measureKey,
+  onScaleChange,
+  className = '',
+  children,
+}) => {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const cbRef = useRef(onScaleChange);
+  cbRef.current = onScaleChange;
+
+  const [metrics, setMetrics] = useState<{ scale: number; scaledH: number; overflows: boolean }>({
+    scale: 1,
+    scaledH: 0,
+    overflows: false,
+  });
+
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    if (!outer) return;
+    if (fit) {
+      outer.scrollLeft = 0;
+      outer.scrollTop = 0;
+    }
+  }, [fit, measureKey]);
+
+  useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+
+    const measure = () => {
+      if (fit) {
+        outer.scrollLeft = 0;
+        outer.scrollTop = 0;
+      }
+      const outerW = outer.clientWidth;
+      const naturalW = inner.scrollWidth;
+      const naturalH = inner.offsetHeight;
+      if (outerW <= 0 || naturalW <= 0) return;
+      const overflows = naturalW > outerW + 2;
+      const scale = fit && overflows ? Math.max(0.25, outerW / naturalW) : 1;
+      const scaledH = Math.ceil(naturalH * scale);
+      setMetrics((prev) =>
+        Math.abs(prev.scale - scale) < 0.005 &&
+        prev.scaledH === scaledH &&
+        prev.overflows === overflows
+          ? prev
+          : { scale, scaledH, overflows }
+      );
+      cbRef.current?.(scale, overflows);
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(outer);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [fit, measureKey]);
+
+  const isScaled = fit && metrics.overflows && metrics.scale < 0.995;
+
+  return (
+    <div
+      ref={outerRef}
+      className={`${isScaled ? 'overflow-hidden box-content' : 'overflow-x-auto'} ${className}`}
+      style={isScaled && metrics.scaledH > 0 ? { height: `${metrics.scaledH}px` } : undefined}
+    >
+      <div
+        ref={innerRef}
+        className={isScaled ? 'w-max min-w-full origin-top-left' : 'w-max min-w-full'}
+        style={isScaled ? { transform: `scale(${metrics.scale})` } : undefined}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
+
 export const TableUnitView: React.FC<Props> = ({
   unit,
   answer,
@@ -126,12 +216,20 @@ export const TableUnitView: React.FC<Props> = ({
   onOpenCalc,
   showCalcButton = true,
 }) => {
-  // In Study Mode with multiple blanks, start with focused blank view (switchable to full table!)
-  const [viewMode, setViewMode] = useState<'single' | 'table'>(
-    mode === 'exam' || unit.blanks.length === 1 ? 'table' : 'single'
-  );
+  // Start with full table view so users can see the whole problem first (switchable to single blank focus)
+  const [viewMode, setViewMode] = useState<'single' | 'table'>('table');
   const [activeIndex, setActiveIndex] = useState(0);
   const [tbOpen, setTbOpen] = useState(true);
+  const [fitToScreen, setFitToScreen] = useState(true);
+  const [tableScaleInfo, setTableScaleInfo] = useState<{ scale: number; overflows: boolean }>({
+    scale: 1,
+    overflows: false,
+  });
+  const [tbFit, setTbFit] = useState(true);
+  const [tbScaleInfo, setTbScaleInfo] = useState<{ scale: number; overflows: boolean }>({
+    scale: 1,
+    overflows: false,
+  });
 
   const preTB = useMemo(() => extractPreTrialBalance(unit.notes), [unit.notes]);
   const tbRowCount = preTB ? Math.max(preTB.debit.length, preTB.credit.length) : 0;
@@ -237,21 +335,47 @@ export const TableUnitView: React.FC<Props> = ({
               : 'bg-white border-slate-200 rounded-xl'
           }`}
         >
-          <button
-            type="button"
-            onClick={() => setTbOpen((v) => !v)}
-            className="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100/80 transition-colors flex items-center justify-between gap-2 text-left"
-          >
-            <span className="text-xs font-semibold text-slate-800">
-              決算整理前残高試算表（借方・貸方）
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
-              <span>{tbOpen ? '閉じる' : '開く'}</span>
-              {tbOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </span>
-          </button>
+          <div className="px-3.5 py-2 bg-slate-50 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setTbOpen((v) => !v)}
+              className="flex-1 flex items-center justify-between gap-2 text-left min-h-[28px] hover:opacity-80 transition-opacity"
+            >
+              <span className="text-xs font-semibold text-slate-800">
+                決算整理前残高試算表（借方・貸方）
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                <span>{tbOpen ? '閉じる' : '開く'}</span>
+                {tbOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </span>
+            </button>
+            {tbOpen && tbScaleInfo.overflows && (
+              <button
+                type="button"
+                onClick={() => setTbFit((v) => !v)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+              >
+                {tbFit ? (
+                  <>
+                    <Maximize2 className="w-3 h-3" />
+                    <span>原寸</span>
+                  </>
+                ) : (
+                  <>
+                    <Minimize2 className="w-3 h-3" />
+                    <span>全体</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
           {tbOpen && (
-            <div className="border-t border-slate-200 overflow-x-auto">
+            <FitScaleBox
+              fit={tbFit}
+              measureKey={`tb-${unit.id}-${fontSize}-${tbOpen ? 1 : 0}`}
+              onScaleChange={(scale, overflows) => setTbScaleInfo({ scale, overflows })}
+              className="border-t border-slate-200"
+            >
               <table className={`w-full border-collapse ${TABLE_FONT_CLASS[fontSize]}`}>
                 <thead>
                   <tr className="bg-slate-50/70 text-slate-600">
@@ -302,7 +426,7 @@ export const TableUnitView: React.FC<Props> = ({
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </FitScaleBox>
           )}
         </div>
       )}
@@ -337,18 +461,6 @@ export const TableUnitView: React.FC<Props> = ({
           <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
             <button
               type="button"
-              onClick={() => setViewMode('single')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] whitespace-nowrap shrink-0 ${
-                viewMode === 'single'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Target className="w-3.5 h-3.5" />
-              <span>空欄単位</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setViewMode('table')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] whitespace-nowrap shrink-0 ${
                 viewMode === 'table'
@@ -358,6 +470,18 @@ export const TableUnitView: React.FC<Props> = ({
             >
               <Table2 className="w-3.5 h-3.5" />
               <span>表全体を見る</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('single')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] whitespace-nowrap shrink-0 ${
+                viewMode === 'single'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>空欄単位</span>
             </button>
           </div>
 
@@ -427,16 +551,14 @@ export const TableUnitView: React.FC<Props> = ({
               <span>前の空欄</span>
             </button>
 
-            {showCalcButton && onOpenCalc && !graded && (
-              <button
-                type="button"
-                onClick={onOpenCalc}
-                className="inline-flex items-center gap-1.5 px-3 min-h-[42px] rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-medium"
-              >
-                <Calculator className="w-3.5 h-3.5" />
-                <span>電卓</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className="inline-flex items-center gap-1.5 px-3 min-h-[42px] rounded-xl border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <Table2 className="w-3.5 h-3.5 text-[#0F766E]" />
+              <span>表に戻る</span>
+            </button>
 
             <button
               type="button"
@@ -454,7 +576,47 @@ export const TableUnitView: React.FC<Props> = ({
       {/* Full Table View */}
       {viewMode === 'table' && (
         <div className="space-y-2">
-          <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
+          {(tableScaleInfo.overflows || fitToScreen) && (
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">
+                {fitToScreen && tableScaleInfo.overflows
+                  ? `全体を表示中（縮小 ${Math.round(tableScaleInfo.scale * 100)}%）`
+                  : tableScaleInfo.overflows
+                  ? '横スクロールで表全体を確認できます'
+                  : ''}
+              </span>
+              {tableScaleInfo.overflows && (
+                <button
+                  type="button"
+                  onClick={() => setFitToScreen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    fitToScreen
+                      ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'border-[#0F766E] bg-teal-50 text-[#0F766E] hover:bg-teal-100'
+                  }`}
+                >
+                  {fitToScreen ? (
+                    <>
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>原寸スクロール</span>
+                    </>
+                  ) : (
+                    <>
+                      <Minimize2 className="w-3.5 h-3.5" />
+                      <span>全体を表示（縮小）</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
+
+          <FitScaleBox
+            fit={fitToScreen}
+            measureKey={`main-${unit.id}-${fontSize}-${graded ? 1 : 0}-${viewMode}`}
+            onScaleChange={(scale, overflows) => setTableScaleInfo({ scale, overflows })}
+            className="rounded-xl border border-slate-300 bg-white"
+          >
             <table className={`w-full border-collapse ${TABLE_FONT_CLASS[fontSize]}`}>
               <thead>
                 <tr className={mode === 'exam' ? 'bg-slate-100' : 'bg-slate-50'}>
@@ -480,7 +642,9 @@ export const TableUnitView: React.FC<Props> = ({
                   <tr
                     key={rIdx}
                     className={
-                      row.highlight === 'total'
+                      row.highlight === 'header'
+                        ? 'bg-slate-200/80 border-t-2 border-b border-slate-400 text-slate-900'
+                        : row.highlight === 'total'
                         ? 'bg-blue-50/50 border-t-2 border-slate-400'
                         : row.highlight === 'subtotal'
                         ? 'bg-slate-50 border-t border-slate-300'
@@ -540,11 +704,19 @@ export const TableUnitView: React.FC<Props> = ({
                         );
                       }
 
+                      const isLongProse =
+                        typeof cell.text === 'string' &&
+                        cell.text.length >= 14 &&
+                        cell.align !== 'right';
                       return (
                         <td
                           key={cIdx}
                           colSpan={cell.colSpan}
-                          className={`px-2.5 py-2 border-r last:border-r-0 border-slate-200 whitespace-nowrap ${
+                          className={`px-2.5 py-2 border-r last:border-r-0 border-slate-200 ${
+                            isLongProse
+                              ? 'whitespace-normal min-w-[160px] max-w-[260px] leading-snug'
+                              : 'whitespace-nowrap'
+                          } ${
                             cell.align === 'right'
                               ? 'text-right font-mono tabular-nums'
                               : cell.align === 'center'
@@ -562,7 +734,7 @@ export const TableUnitView: React.FC<Props> = ({
                 ))}
               </tbody>
             </table>
-          </div>
+          </FitScaleBox>
 
           {mode === 'study' && unit.blanks.length > 1 && !graded && (
             <p className="text-xs text-slate-500">

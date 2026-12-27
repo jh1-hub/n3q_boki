@@ -111,6 +111,28 @@ export function isJournalAnswered(ans: JournalUserAnswer | undefined): boolean {
   return hasDebit && hasCredit;
 }
 
+export function getJournalIncompleteIssues(ans: JournalUserAnswer | undefined): string[] {
+  if (!ans) return ['借方・貸方が未入力です'];
+  const issues: string[] = [];
+  const hasCompleteDebit = ans.debit.some(
+    (l) => l.account.trim() !== '' && l.amount.trim() !== ''
+  );
+  const hasCompleteCredit = ans.credit.some(
+    (l) => l.account.trim() !== '' && l.amount.trim() !== ''
+  );
+  const hasPartialDebit = ans.debit.some(
+    (l) => (l.account.trim() !== '') !== (l.amount.trim() !== '')
+  );
+  const hasPartialCredit = ans.credit.some(
+    (l) => (l.account.trim() !== '') !== (l.amount.trim() !== '')
+  );
+  if (!hasCompleteDebit) issues.push('借方が未入力です');
+  else if (hasPartialDebit) issues.push('借方に科目または金額が空欄の行があります');
+  if (!hasCompleteCredit) issues.push('貸方が未入力です');
+  else if (hasPartialCredit) issues.push('貸方に科目または金額が空欄の行があります');
+  return issues;
+}
+
 export function gradeTableUnit(
   unit: TableUnit,
   ans: TableUserAnswer | undefined

@@ -13,6 +13,12 @@ import {
   Q2_FULL_SETS_DEEP,
   Q3_FULL_SETS_DEEP,
 } from './tableUnitsDeep';
+import { applyQ3AuthenticTable } from './q3AuthenticTables';
+import {
+  applyQ2AuthenticTable,
+  Q2_WORD_BANK_FULL_SETS,
+  Q2_WORD_BANK_MINIS,
+} from './q2AuthenticTables';
 import {
   isDynamicTableUnitId,
   resolveDynamicTableUnit,
@@ -1279,18 +1285,20 @@ export const Q2_FULL_SETS: TableUnit[] = [
   ...Q2_FULL_SETS_EXTRA,
   ...Q2_FULL_SETS_PAST_STYLE,
   ...Q2_FULL_SETS_DEEP,
-];
+  ...Q2_WORD_BANK_FULL_SETS,
+].map(applyQ2AuthenticTable);
 
 export const Q3_FULL_SETS: TableUnit[] = [
   ...Q3_FULL_SETS_BASE,
   ...Q3_FULL_SETS_EXTRA,
   ...Q3_FULL_SETS_PAST_STYLE,
   ...Q3_FULL_SETS_DEEP,
-];
+].map(applyQ3AuthenticTable);
 
 export const Q2_MINI_QUESTIONS: TableUnit[] = [
   ...Q2_MINI_QUESTIONS_BASE,
   ...Q2_MINI_QUESTIONS_EXTRA,
+  ...Q2_WORD_BANK_MINIS,
 ];
 
 export const Q3_MINI_QUESTIONS: TableUnit[] = [

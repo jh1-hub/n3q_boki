@@ -6,6 +6,7 @@ import type {
   JournalUserAnswer,
   MockExamRecord,
   ReviewItem,
+  SectionType,
   TableUserAnswer,
 } from '../types';
 
@@ -49,6 +50,19 @@ export interface DailyJournalDraft {
   queue: { section: 'q1'; id: string }[];
   index: number;
   journalAnswers: Record<string, JournalUserAnswer>;
+  gradedMap: Record<string, boolean>;
+  results: { id: string; isCorrect: boolean; earned: number; max: number }[];
+  updatedAt: number;
+}
+
+export interface StudySessionDraft {
+  sessionKey: string;
+  title: string;
+  mode: 'quick' | 'topic' | 'review';
+  queue: { section: SectionType; id: string }[];
+  index: number;
+  journalAnswers: Record<string, JournalUserAnswer>;
+  tableAnswers: Record<string, TableUserAnswer>;
   gradedMap: Record<string, boolean>;
   results: { id: string; isCorrect: boolean; earned: number; max: number }[];
   updatedAt: number;
@@ -155,6 +169,7 @@ export async function loadAllData(): Promise<{
   settings: AppSettings;
   examDraft: MockExamDraft | null;
   dailyDraft: DailyJournalDraft | null;
+  studyDraft: StudySessionDraft | null;
   cardCollection: Record<string, CardOwnedRecord>;
 }> {
   try {
@@ -165,6 +180,7 @@ export async function loadAllData(): Promise<{
       settings,
       examDraft,
       dailyDraft,
+      studyDraft,
       cardCollection,
     ] = await Promise.all([
       txGetAll<AttemptRecord>(STORE_ATTEMPTS),
@@ -173,6 +189,7 @@ export async function loadAllData(): Promise<{
       txGetMeta<AppSettings>('settings'),
       txGetMeta<MockExamDraft>('examDraft'),
       txGetMeta<DailyJournalDraft>('dailyDraft'),
+      txGetMeta<StudySessionDraft>('studyDraft'),
       txGetMeta<Record<string, CardOwnedRecord>>('cardCollection'),
     ]);
     attempts.sort((a, b) => a.timestamp - b.timestamp);
@@ -184,6 +201,7 @@ export async function loadAllData(): Promise<{
       settings: { ...DEFAULT_SETTINGS, ...(settings ?? {}) },
       examDraft,
       dailyDraft,
+      studyDraft,
       cardCollection: cardCollection ?? {},
     };
   } catch {
@@ -194,6 +212,7 @@ export async function loadAllData(): Promise<{
       settings: { ...DEFAULT_SETTINGS },
       examDraft: null,
       dailyDraft: null,
+      studyDraft: null,
       cardCollection: {},
     };
   }
@@ -228,6 +247,14 @@ export async function saveDailyDraft(draft: DailyJournalDraft | null): Promise<v
     await txDelete(STORE_META, 'dailyDraft');
   } else {
     await txPut(STORE_META, { key: 'dailyDraft', value: draft });
+  }
+}
+
+export async function saveStudyDraft(draft: StudySessionDraft | null): Promise<void> {
+  if (draft === null) {
+    await txDelete(STORE_META, 'studyDraft');
+  } else {
+    await txPut(STORE_META, { key: 'studyDraft', value: draft });
   }
 }
 

@@ -49,6 +49,8 @@ import {
   saveMockExam,
   saveReviewItem,
   saveSettings,
+  saveStudyDraft,
+  type StudySessionDraft,
 } from './utils/db';
 import {
   emptyTableAnswer,
@@ -73,10 +75,12 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [examDraft, setExamDraft] = useState<MockExamDraft | null>(null);
   const [dailyDraft, setDailyDraft] = useState<DailyJournalDraft | null>(null);
+  const [studyDraft, setStudyDraft] = useState<StudySessionDraft | null>(null);
   const [cardCollection, setCardCollection] = useState<Record<string, CardOwnedRecord>>({});
 
   const [studySession, setStudySession] = useState<StudySession | null>(null);
   const [examResult, setExamResult] = useState<ExamFinishPayload | null>(null);
+  const studyExitGuardRef = useRef<((proceed: () => void) => void) | null>(null);
 
   // Persistent Calculator state (kept across open/close and views!)
   const [calcOpen, setCalcOpen] = useState(false);
@@ -94,6 +98,7 @@ export default function App() {
       setSettings(data.settings);
       setExamDraft(data.examDraft);
       setDailyDraft(data.dailyDraft);
+      setStudyDraft(data.studyDraft);
       setCardCollection(data.cardCollection);
       setHydrated(true);
     });
@@ -180,6 +185,36 @@ export default function App() {
   const handleSaveDailyDraft = useCallback((next: DailyJournalDraft | null) => {
     setDailyDraft(next);
     saveDailyDraft(next).catch(() => {});
+  }, []);
+
+  const handleSaveStudyDraft = useCallback((next: StudySessionDraft | null) => {
+    setStudyDraft(next);
+    saveStudyDraft(next).catch(() => {});
+  }, []);
+
+  const handleRegisterStudyExitGuard = useCallback(
+    (fn: ((proceed: () => void) => void) | null) => {
+      studyExitGuardRef.current = fn;
+    },
+    []
+  );
+
+  const handleResumeStudyDraft = useCallback(() => {
+    if (!studyDraft || studyDraft.queue.length === 0) return;
+    setStudySession({
+      sessionKey: studyDraft.sessionKey,
+      title: studyDraft.title,
+      mode: studyDraft.mode,
+      queue: studyDraft.queue,
+      initialStudyDraft: studyDraft,
+    });
+    setView('study');
+    window.scrollTo({ top: 0 });
+  }, [studyDraft]);
+
+  const handleDiscardStudyDraft = useCallback(() => {
+    setStudyDraft(null);
+    saveStudyDraft(null).catch(() => {});
   }, []);
 
   const handleAwardCard = useCallback((cardId: string) => {
@@ -489,18 +524,26 @@ export default function App() {
     setSettings(DEFAULT_SETTINGS);
     setExamDraft(null);
     setDailyDraft(null);
+    setStudyDraft(null);
     setCardCollection({});
   }, []);
 
   const navigate = (next: AppView) => {
-    calcTargetRef.current = null;
-    setCalcTargetLabel(null);
-    if (next === 'today') {
-      handleStartDaily();
+    const perform = () => {
+      calcTargetRef.current = null;
+      setCalcTargetLabel(null);
+      if (next === 'today') {
+        handleStartDaily();
+        return;
+      }
+      setView(next);
+      window.scrollTo({ top: 0 });
+    };
+    if (view === 'study' && studySession && studySession.mode !== 'today' && studyExitGuardRef.current) {
+      studyExitGuardRef.current(perform);
       return;
     }
-    setView(next);
-    window.scrollTo({ top: 0 });
+    perform();
   };
 
   if (!hydrated) {
@@ -563,6 +606,7 @@ export default function App() {
             examDate={settings.examDate ?? null}
             hasExamDraft={examDraft !== null}
             dailyDraft={dailyDraft}
+            studyDraft={studyDraft}
             onChangeExamDate={handleChangeExamDate}
             onStartQuick={() => handleStartQuick()}
             onStartDaily={handleStartDaily}
@@ -570,6 +614,8 @@ export default function App() {
             onStartTargetedFive={handleStartTargetedFive}
             onStartReview={handleStartReview}
             onResumeExam={() => setView('mock-exam')}
+            onResumeStudyDraft={handleResumeStudyDraft}
+            onDiscardStudyDraft={handleDiscardStudyDraft}
             onOpenCards={() => navigate('cards')}
             onNavigate={navigate}
           />
@@ -583,7 +629,13 @@ export default function App() {
         )}
 
         {view === 'topics' && (
-          <TopicsView attempts={attempts} onStartQueue={handleStartTopicQueue} />
+          <TopicsView
+            attempts={attempts}
+            studyDraft={studyDraft}
+            onResumeStudyDraft={handleResumeStudyDraft}
+            onDiscardStudyDraft={handleDiscardStudyDraft}
+            onStartQueue={handleStartTopicQueue}
+          />
         )}
 
         {view === 'study' && studySession && (
@@ -599,11 +651,18 @@ export default function App() {
             onAwardCard={handleAwardCard}
             onOpenCards={() => navigate('cards')}
             onSaveDailyDraft={handleSaveDailyDraft}
+            existingStudyDraft={studyDraft}
+            onSaveStudyDraft={handleSaveStudyDraft}
+            onRegisterExitGuard={handleRegisterStudyExitGuard}
             onStartNewDaily={handleStartNewDaily}
             quickCorrectCount={settings.quickCorrectCount ?? 0}
             onResetQuickCounter={handleResetQuickCounter}
             onStartQuick={handleStartQuick}
-            onExit={() => navigate('home')}
+            onExit={() => {
+              studyExitGuardRef.current = null;
+              setView('home');
+              window.scrollTo({ top: 0 });
+            }}
             onFocusAmount={handleFocusAmount}
             onOpenCalc={() => setCalcOpen(true)}
           />

@@ -28,6 +28,7 @@ import {
   emptyJournalAnswer,
   emptyTableAnswer,
   formatNumber,
+  getJournalIncompleteIssues,
   gradeJournalQuestion,
   gradeTableUnit,
   isJournalAnswered,
@@ -304,12 +305,20 @@ export const MockExamActiveView: React.FC<{
   const isLowTime = draft.remainingSec <= 300;
 
   const q1AnsweredCount = q1List.filter((q) => isJournalAnswered(draft.q1Answers[q.id])).length;
+  const q1PartialCount = q1List.filter((q) => {
+    const ans = draft.q1Answers[q.id];
+    return isJournalAnswered(ans) && getJournalIncompleteIssues(ans).length > 0;
+  }).length;
   const q2AnsweredCount = q2Unit.blanks.filter(
     (b) => (draft.q2Answer.blanks[b.id] ?? '').trim() !== ''
   ).length;
   const q3AnsweredCount = q3Unit.blanks.filter(
     (b) => (draft.q3Answer.blanks[b.id] ?? '').trim() !== ''
   ).length;
+  const q1Unanswered = q1List.length - q1AnsweredCount;
+  const q2Unanswered = q2Unit.blanks.length - q2AnsweredCount;
+  const q3Unanswered = q3Unit.blanks.length - q3AnsweredCount;
+  const hasExamBlanks = q1Unanswered > 0 || q1PartialCount > 0 || q2Unanswered > 0 || q3Unanswered > 0;
 
   const activeQ1 = q1List[q1Idx];
   const activeFlagKey = `q1-${activeQ1?.id}`;
@@ -796,28 +805,55 @@ export const MockExamActiveView: React.FC<{
       {showConfirmFinish && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          role="dialog"
+          role="alertdialog"
           aria-modal="true"
         >
           <div className="w-full max-w-md rounded-xl bg-white p-6 space-y-4 shadow-2xl">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-base font-bold text-slate-900">試験を終了して採点しますか？</h3>
-                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                  未解答：第1問 {q1List.length - q1AnsweredCount}問 · 第2問{' '}
-                  {q2Unit.blanks.length - q2AnsweredCount}空欄 · 第3問{' '}
-                  {q3Unit.blanks.length - q3AnsweredCount}空欄
-                </p>
+              <AlertTriangle
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  hasExamBlanks ? 'text-amber-600' : 'text-emerald-600'
+                }`}
+              />
+              <div className="space-y-2 min-w-0">
+                <h3 className="text-base font-bold text-slate-900">
+                  {hasExamBlanks
+                    ? '未入力の空欄があります。採点しますか？'
+                    : '試験を終了して採点しますか？'}
+                </h3>
+                {hasExamBlanks ? (
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 space-y-1 leading-relaxed">
+                    <p>
+                      未解答：第1問 {q1Unanswered}問 · 第2問 {q2Unanswered}空欄 · 第3問{' '}
+                      {q3Unanswered}空欄
+                    </p>
+                    {q1PartialCount > 0 && (
+                      <p>
+                        ※第1問のうち {q1PartialCount} 問に、科目または金額が空欄の行があります。
+                      </p>
+                    )}
+                    <p className="text-[11px] text-amber-800">
+                      未入力の部分は不正解として採点されます。
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    すべての問題・空欄に入力済みです。採点結果を表示します。
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowConfirmFinish(false)}
-                className="min-h-[42px] px-4 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className={`min-h-[42px] px-4 rounded-lg text-xs font-semibold ${
+                  hasExamBlanks
+                    ? 'bg-[#0F766E] text-white hover:bg-teal-800'
+                    : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
               >
-                解答に戻る
+                {hasExamBlanks ? '戻って入力する' : '解答に戻る'}
               </button>
               <button
                 type="button"
@@ -825,9 +861,13 @@ export const MockExamActiveView: React.FC<{
                   setShowConfirmFinish(false);
                   submitExam(draft);
                 }}
-                className="min-h-[42px] px-5 rounded-lg bg-[#1E3A8A] text-white text-xs font-bold hover:bg-blue-900"
+                className={`min-h-[42px] px-5 rounded-lg text-xs font-bold ${
+                  hasExamBlanks
+                    ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    : 'bg-[#1E3A8A] text-white hover:bg-blue-900'
+                }`}
               >
-                採点結果を見る
+                このまま採点する
               </button>
             </div>
           </div>
