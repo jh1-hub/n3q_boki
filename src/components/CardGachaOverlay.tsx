@@ -15,6 +15,7 @@ interface Props {
   cardCollection: Record<string, CardOwnedRecord>;
   soundEnabled?: boolean;
   onToggleSound?: () => void;
+  badgeText?: string;
   onAcceptCard: (cardId: string) => void;
 }
 
@@ -35,6 +36,7 @@ export const CardGachaOverlay: React.FC<Props> = ({
   cardCollection,
   soundEnabled = true,
   onToggleSound,
+  badgeText,
   onAcceptCard,
 }) => {
   const [drawnCard, setDrawnCard] = useState<CardDefinition>(() => drawRandomCard());
@@ -122,7 +124,7 @@ export const CardGachaOverlay: React.FC<Props> = ({
           <div className="inline-flex items-center gap-1.5 text-amber-300 text-xs font-bold tracking-wider">
             <Sparkles className="w-4 h-4" />
             <span>
-              {totalQuestions}問中{correctCount}問正解
+              {badgeText ?? `${totalQuestions}問中${correctCount}問正解`}
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">

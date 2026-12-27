@@ -40,7 +40,7 @@ import { TableUnitView } from './TableUnitView';
 export interface StudySession {
   sessionKey: string;
   title: string;
-  mode: 'today' | 'topic' | 'review';
+  mode: 'today' | 'quick' | 'topic' | 'review';
   queue: { section: SectionType; id: string }[];
   initialDraft?: DailyJournalDraft | null;
 }
@@ -69,6 +69,9 @@ interface Props {
   onOpenCards?: () => void;
   onSaveDailyDraft?: (draft: DailyJournalDraft | null) => void;
   onStartNewDaily?: (excludeIds?: string[]) => void;
+  quickCorrectCount?: number;
+  onResetQuickCounter?: () => void;
+  onStartQuick?: (excludeIds?: string[]) => void;
   onExit: () => void;
   onFocusAmount: (label: string, setter: (value: string) => void) => void;
   onOpenCalc: () => void;
@@ -86,11 +89,15 @@ export const StudyRunnerView: React.FC<Props> = ({
   onOpenCards,
   onSaveDailyDraft,
   onStartNewDaily,
+  quickCorrectCount = 0,
+  onResetQuickCounter,
+  onStartQuick,
   onExit,
   onFocusAmount,
   onOpenCalc,
 }) => {
   const isDaily = session.mode === 'today';
+  const isQuick = session.mode === 'quick';
   const draft = isDaily ? session.initialDraft : null;
   const [index, setIndex] = useState(() =>
     draft ? Math.min(Math.max(0, draft.index), Math.max(0, session.queue.length - 1)) : 0
@@ -133,6 +140,7 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   const item = session.queue[index];
   const questionStartRef = useRef<number>(Date.now());
+  const pendingQuickCardRef = useRef<boolean>(false);
 
   useEffect(() => {
     questionStartRef.current = Date.now();
@@ -159,8 +167,13 @@ export const StudyRunnerView: React.FC<Props> = ({
         cardCollection={cardCollection}
         soundEnabled={soundEnabled}
         onToggleSound={onToggleSound}
+        badgeText={isQuick ? 'サクッと一題 ボーナスカード' : undefined}
         onAcceptCard={(cardId) => {
           onAwardCard(cardId);
+          if (isQuick) {
+            pendingQuickCardRef.current = false;
+            onResetQuickCounter?.();
+          }
           setAwardedCardId(cardId);
           setShowGacha(false);
           setFinished(true);
@@ -202,14 +215,26 @@ export const StudyRunnerView: React.FC<Props> = ({
           className={`rounded-2xl border p-5 sm:p-6 text-center space-y-4 ${
             isDaily
               ? 'border-teal-200 bg-gradient-to-b from-teal-50/90 to-white'
+              : isQuick
+              ? 'border-blue-200 bg-gradient-to-b from-blue-50/90 to-white'
               : 'border-slate-200 bg-white'
           }`}
         >
-          <p className={`text-xs font-medium ${isDaily ? 'text-teal-800' : 'text-slate-500'}`}>
+          <p
+            className={`text-xs font-medium ${
+              isDaily ? 'text-teal-800' : isQuick ? 'text-blue-800' : 'text-slate-500'
+            }`}
+          >
             {session.title}
           </p>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-            {isDaily ? '今日の仕訳5題 クリア！' : 'セッション完了'}
+            {isDaily
+              ? '今日の仕訳5題 クリア！'
+              : isQuick
+              ? correctCount === results.length
+                ? 'ナイス正解！'
+                : 'サクッと一題 完了'
+              : 'セッション完了'}
           </h2>
           <div className="py-2.5 border-y border-slate-200/70">
             <span
@@ -223,7 +248,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               / {results.length} 正解（{rate}%）
             </span>
           </div>
-          {isDaily && awardedCard && onOpenCards && (
+          {(isDaily || isQuick) && awardedCard && onOpenCards && (
             <button
               type="button"
               onClick={onOpenCards}
@@ -239,7 +264,7 @@ export const StudyRunnerView: React.FC<Props> = ({
                 </div>
               </div>
               <span className="text-xs font-semibold text-amber-900 shrink-0">
-                コレクション →
+                Collection →
               </span>
             </button>
           )}
@@ -249,7 +274,9 @@ export const StudyRunnerView: React.FC<Props> = ({
             </p>
           )}
           <p className="text-xs text-slate-600 leading-relaxed">
-            誤答した問題は自動で復習キュー（翌日再出題）に登録されました。下で各問題と解答を振り返れます。
+            {isQuick
+              ? '誤答した問題は自動で復習キューに登録されます。下で解答と解説を確認できます。'
+              : '誤答した問題は自動で復習キュー（翌日再出題）に登録されました。下で各問題と解答を振り返れます。'}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             {isDaily && onStartNewDaily && (
@@ -261,11 +288,20 @@ export const StudyRunnerView: React.FC<Props> = ({
                 別の新しく5題を解く
               </button>
             )}
+            {isQuick && onStartQuick && (
+              <button
+                type="button"
+                onClick={() => onStartQuick(finishedIds)}
+                className="w-full min-h-[48px] rounded-xl bg-[#1E3A8A] text-white font-semibold text-sm hover:bg-blue-900 active:scale-[0.98] transition-all"
+              >
+                もう1題解く
+              </button>
+            )}
             <button
               type="button"
               onClick={onExit}
               className={`w-full min-h-[48px] rounded-xl font-semibold text-sm transition-all ${
-                isDaily && onStartNewDaily
+                (isDaily && onStartNewDaily) || (isQuick && onStartQuick)
                   ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
                   : 'bg-[#1E3A8A] text-white hover:bg-blue-900 sm:col-span-2'
               }`}
@@ -492,8 +528,14 @@ export const StudyRunnerView: React.FC<Props> = ({
         { id: currentJournal.id, isCorrect: res.isCorrect, earned: res.earnedPoints, max: res.maxPoints },
       ];
       setResults(nextResults);
-      if (res.isCorrect) playCorrectSound(soundEnabled);
-      else playWrongSound(soundEnabled);
+      if (res.isCorrect) {
+        if (isQuick && quickCorrectCount + 1 >= 5) {
+          pendingQuickCardRef.current = true;
+        }
+        playCorrectSound(soundEnabled);
+      } else {
+        playWrongSound(soundEnabled);
+      }
     } else if (currentTable && tAns) {
       const res = gradeTableUnit(currentTable, tAns);
       onRecordAttempt({
@@ -530,7 +572,9 @@ export const StudyRunnerView: React.FC<Props> = ({
         onSaveDailyDraft(null);
       }
       const correctCount = results.filter((r) => r.isCorrect).length;
-      if (isDaily && correctCount >= 3 && !awardedCardId) {
+      const shouldQuickReward =
+        isQuick && (pendingQuickCardRef.current || quickCorrectCount >= 5);
+      if (((isDaily && correctCount >= 3) || shouldQuickReward) && !awardedCardId) {
         setShowGacha(true);
       } else {
         setFinished(true);

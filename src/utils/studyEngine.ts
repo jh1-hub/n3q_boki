@@ -1125,6 +1125,18 @@ export function buildDailyFiveJournalQueue(
 }
 
 /**
+ * サクッと一題:
+ * 今日の仕訳5題と同一の大問1限定プール・難易度調整・動的数値問題ミックスから1問だけ出題する。
+ */
+export function buildQuickOneJournalQueue(
+  attempts: AttemptRecord[],
+  reviewQueue: ReviewItem[],
+  excludeIds?: Set<string>
+): { section: 'q1'; id: string }[] {
+  return buildDailyFiveJournalQueue(attempts, reviewQueue, excludeIds).slice(0, 1);
+}
+
+/**
  * Spaced repetition schedule: 翌日(1) → 3日後 → 7日後 → 14日後 → 30日後
  */
 export function computeNextReviewItem(

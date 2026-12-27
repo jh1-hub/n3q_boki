@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   questionFontSize: 'md',
   soundEnabled: true,
   examDate: null,
+  quickCorrectCount: 0,
 };
 
 export interface MockExamDraft {
@@ -400,6 +401,12 @@ export function validateAndParseBackup(
           /^\d{4}-\d{2}-\d{2}$/.test(incomingSettings.examDate)
             ? incomingSettings.examDate
             : null,
+        quickCorrectCount:
+          typeof incomingSettings.quickCorrectCount === 'number' &&
+          Number.isFinite(incomingSettings.quickCorrectCount) &&
+          incomingSettings.quickCorrectCount >= 0
+            ? Math.floor(incomingSettings.quickCorrectCount)
+            : 0,
       },
       cardCollection: validCardCollection,
     },

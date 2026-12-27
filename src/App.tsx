@@ -52,6 +52,7 @@ import {
 import { emptyTableAnswer } from './utils/scoring';
 import {
   buildDailyFiveJournalQueue,
+  buildQuickOneJournalQueue,
   buildTargetedFiveQueue,
   computeNextReviewItem,
   getLocalDateKey,
@@ -109,6 +110,15 @@ export default function App() {
     setAttempts((prev) => [...prev, attempt]);
     saveAttempt(attempt).catch(() => {});
 
+    if (attempt.mode === 'quick' && attempt.isCorrect) {
+      setSettings((prev) => {
+        const nextCount = (prev.quickCorrectCount ?? 0) + 1;
+        const next = { ...prev, quickCorrectCount: nextCount };
+        saveSettings(next).catch(() => {});
+        return next;
+      });
+    }
+
     setReviewQueue((prev) => {
       const existing = prev.find((r) => r.questionId === attempt.questionId);
       const nextItem = computeNextReviewItem(
@@ -149,6 +159,14 @@ export default function App() {
   const handleChangeExamDate = useCallback((nextDate: string | null) => {
     setSettings((prev) => {
       const next = { ...prev, examDate: nextDate };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const handleResetQuickCounter = useCallback(() => {
+    setSettings((prev) => {
+      const next = { ...prev, quickCorrectCount: 0 };
       saveSettings(next).catch(() => {});
       return next;
     });
@@ -230,6 +248,24 @@ export default function App() {
     }
     handleStartNewDaily();
   }, [dailyDraft, handleStartNewDaily]);
+
+  const handleStartQuick = useCallback(
+    (excludeIds?: string[]) => {
+      const now = Date.now();
+      const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
+      const queue = buildQuickOneJournalQueue(attempts, reviewQueue, excludeSet);
+      if (queue.length === 0) return;
+      setStudySession({
+        sessionKey: `quick-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        title: 'サクッと一題',
+        mode: 'quick',
+        queue,
+      });
+      setView('study');
+      window.scrollTo({ top: 0 });
+    },
+    [attempts, reviewQueue]
+  );
 
   const handleStartReview = useCallback(() => {
     const now = Date.now();
@@ -404,6 +440,7 @@ export default function App() {
             hasExamDraft={examDraft !== null}
             dailyDraft={dailyDraft}
             onChangeExamDate={handleChangeExamDate}
+            onStartQuick={() => handleStartQuick()}
             onStartDaily={handleStartDaily}
             onStartNewDaily={handleStartNewDaily}
             onStartTargetedFive={handleStartTargetedFive}
@@ -439,6 +476,9 @@ export default function App() {
             onOpenCards={() => navigate('cards')}
             onSaveDailyDraft={handleSaveDailyDraft}
             onStartNewDaily={handleStartNewDaily}
+            quickCorrectCount={settings.quickCorrectCount ?? 0}
+            onResetQuickCounter={handleResetQuickCounter}
+            onStartQuick={handleStartQuick}
             onExit={() => navigate('home')}
             onFocusAmount={handleFocusAmount}
             onOpenCalc={() => setCalcOpen(true)}

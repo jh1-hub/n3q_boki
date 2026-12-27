@@ -98,7 +98,7 @@ export interface AttemptRecord {
   isCorrect: boolean;
   earnedPoints: number;
   maxPoints: number;
-  mode: 'today' | 'topic' | 'review' | 'exam';
+  mode: 'today' | 'quick' | 'topic' | 'review' | 'exam';
   timestamp: number;
   durationSec?: number;
 }
@@ -140,6 +140,7 @@ export interface AppSettings {
   questionFontSize?: QuestionFontSize;
   soundEnabled?: boolean;
   examDate?: string | null;
+  quickCorrectCount?: number;
 }
 
 export type CardCategory =

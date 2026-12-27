@@ -42,6 +42,7 @@ interface Props {
   hasExamDraft: boolean;
   dailyDraft: DailyJournalDraft | null;
   onChangeExamDate: (date: string | null) => void;
+  onStartQuick: () => void;
   onStartDaily: () => void;
   onStartNewDaily: (excludeIds?: string[]) => void;
   onStartTargetedFive: () => void;
@@ -60,6 +61,7 @@ export const HomeView: React.FC<Props> = ({
   hasExamDraft,
   dailyDraft,
   onChangeExamDate,
+  onStartQuick,
   onStartDaily,
   onStartNewDaily,
   onStartTargetedFive,
@@ -84,15 +86,11 @@ export const HomeView: React.FC<Props> = ({
     ...weekly.dailyBars.map((b) => b.count + (b.hasExam ? 1 : 0))
   );
 
-  const todayCount = attempts.filter((a) => {
-    const d = new Date(a.timestamp);
-    const t = new Date();
-    return (
-      d.getFullYear() === t.getFullYear() &&
-      d.getMonth() === t.getMonth() &&
-      d.getDate() === t.getDate()
-    );
-  }).length;
+  const todayKey = getLocalDateKey(now);
+  const todayCount = attempts.filter((a) => getLocalDateKey(a.timestamp) === todayKey).length;
+  const todayQuickCount = attempts.filter(
+    (a) => a.mode === 'quick' && getLocalDateKey(a.timestamp) === todayKey
+  ).length;
 
   const dailyDoneCount = dailyDraft ? dailyDraft.results.length : 0;
   const dailyTotalCount = dailyDraft ? dailyDraft.queue.length : 5;
@@ -250,6 +248,40 @@ export const HomeView: React.FC<Props> = ({
                 );
               })}
             </div>
+          </div>
+        </button>
+      </section>
+
+      {/* Quick 1-Question Entry (between 今週の学習 and 今日の仕訳5題) */}
+      <section aria-label="サクッと一題">
+        <button
+          type="button"
+          onClick={onStartQuick}
+          className="group relative w-full text-left rounded-3xl boki-quick-tile border border-blue-300/40 p-4 sm:p-5 text-white flex items-center justify-between gap-3 overflow-hidden hover:brightness-105 active:scale-[0.985] transition-all"
+        >
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+            <span
+              className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 border border-white/25 text-4xl sm:text-[42px] leading-none shadow-sm shrink-0 group-hover:scale-105 group-hover:rotate-3 transition-transform select-none"
+              aria-hidden="true"
+            >
+              ⚡
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+                サクッと一題
+              </h2>
+              <p className="text-xs sm:text-sm text-blue-50/90 mt-1 leading-snug">
+                大問1から1問だけ・スキマ時間に
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col items-end gap-1.5 shrink-0 text-right">
+            {todayQuickCount > 0 && (
+              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-blue-50">
+                今日 {todayQuickCount}題
+              </span>
+            )}
+            <ArrowRight className="w-4 h-4 text-blue-100/90 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </button>
       </section>
