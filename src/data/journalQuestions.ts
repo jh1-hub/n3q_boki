@@ -618,7 +618,7 @@ const JOURNAL_QUESTIONS_BASE: JournalQuestion[] = [
       { account: '通信費', amount: 4500 },
       { account: '租税公課', amount: 3000 },
     ],
-    accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品'),
+    accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品費'),
     summary: '未使用の切手・印紙は決算時に「貯蔵品（資産）」に振り替えて費用を減額します。',
     explanationSteps: [
       '未使用切手 4,500 + 収入印紙 3,000 = 7,500円 を借方「貯蔵品 7,500」。',

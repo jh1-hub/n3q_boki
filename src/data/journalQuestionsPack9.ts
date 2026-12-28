@@ -215,7 +215,7 @@ export const JOURNAL_QUESTIONS_PACK9: JournalQuestion[] = [
     prompt: '事務用の棚（取得原価¥120,000）を現金で購入した際、誤って「消耗品費」で処理していたことが判明した。正しい訂正仕訳を行いなさい。なお、訂正にあたっては、記録の誤りのみを部分的に修正する方法（相殺後の純額）によること。',
     debit: [{ account: '備品', amount: 120000 }],
     credit: [{ account: '消耗品費', amount: 120000 }],
-    accountOptions: opts('備品', '消耗品費', '消耗品', '修繕費', '建物'),
+    accountOptions: opts('備品', '消耗品費', '雑費', '修繕費', '建物'),
     summary: '誤った借方科目「消耗品費」を貸方で取り消し、正しい「備品」を借方に計上します。',
     explanationSteps: [
       '誤仕訳：消耗品費 120,000 / 現金 120,000。',
@@ -284,47 +284,7 @@ export const JOURNAL_QUESTIONS_PACK9: JournalQuestion[] = [
     points: 3,
   },
 
-  // === 決算整理 (+6: j-323 .. j-328) ===
-  {
-    id: 'j-323',
-    targetYear: YEAR,
-    version: V,
-    section: 'q1',
-    topic: '決算整理',
-    difficulty: 'standard',
-    patternTag: '消耗品（費用処理法）',
-    prompt: '決算日において、当期中に購入し「消耗品費」で処理していた消耗品のうち、¥18,000分が未使用であることが判明したため、資産に振り替える。',
-    debit: [{ account: '消耗品', amount: 18000 }],
-    credit: [{ account: '消耗品費', amount: 18000 }],
-    accountOptions: opts('消耗品', '消耗品費', '貯蔵品', '備品'),
-    summary: '購入時に費用処理していた場合、決算では「未使用分」を資産の「消耗品」へ振り替えます。',
-    explanationSteps: [
-      '未使用分は翌期以降に使用する資産なので借方「消耗品 18,000」。',
-      '当期の費用を減らすため貸方「消耗品費 18,000」。',
-    ],
-    examTip: '購入時に「消耗品費」なら未使用分を資産化、「消耗品」なら使用済分を費用化！',
-    points: 3,
-  },
-  {
-    id: 'j-324',
-    targetYear: YEAR,
-    version: V,
-    section: 'q1',
-    topic: '決算整理',
-    difficulty: 'standard',
-    patternTag: '消耗品（資産処理法）',
-    prompt: '当期中に事務用消耗品¥60,000を購入した際に「消耗品」勘定で処理していた。決算日の実地棚卸で未使用分が¥22,000残っていた場合、必要な決算整理仕訳を行いなさい。',
-    debit: [{ account: '消耗品費', amount: 38000 }],
-    credit: [{ account: '消耗品', amount: 38000 }],
-    accountOptions: opts('消耗品費', '消耗品', '貯蔵品', '雑費'),
-    summary: '購入時に資産処理していた場合、決算では「使用済分（期中購入−期末未使用）」を費用化します。',
-    explanationSteps: [
-      '使用済分 = 購入額 60,000 − 未使用残高 22,000 = 38,000円。',
-      '借方「消耗品費 38,000」・貸方「消耗品 38,000」。',
-      '決算後の「消耗品」残高は 60,000 − 38,000 = 22,000円（未使用分）になります。',
-    ],
-    points: 3,
-  },
+  // === 決算整理 (+4: j-325 .. j-328) ===
   {
     id: 'j-325',
     targetYear: YEAR,

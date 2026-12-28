@@ -295,7 +295,7 @@ export const JOURNAL_QUESTIONS_PACK6: JournalQuestion[] = [
     prompt: '事務用チェア（耐用年数5年）¥90,000を現金で購入した際、誤って借方を「消耗品費」と記帳していた。訂正仕訳を行いなさい。なお、訂正にあたっては、記録の誤りのみを部分的に修正する方法（相殺後の純額）によること。',
     debit: [{ account: '備品', amount: 90000 }],
     credit: [{ account: '消耗品費', amount: 90000 }],
-    accountOptions: opts('備品', '消耗品費', '消耗品', '修繕費'),
+    accountOptions: opts('備品', '消耗品費', '建物', '修繕費'),
     summary: '誤って費用処理した固定資産を資産「備品」へ振り替えます。',
     explanationSteps: [
       '誤った消耗品費を貸方で消し、正しい資産を借方に置きます。',
@@ -398,7 +398,7 @@ export const JOURNAL_QUESTIONS_PACK6: JournalQuestion[] = [
     prompt: '決算において、購入時に「租税公課」で処理していた収入印紙の期末未使用残高が¥4,200であった。',
     debit: [{ account: '貯蔵品', amount: 4200 }],
     credit: [{ account: '租税公課', amount: 4200 }],
-    accountOptions: opts('貯蔵品', '租税公課', '通信費', '消耗品'),
+    accountOptions: opts('貯蔵品', '租税公課', '通信費', '消耗品費'),
     summary: '未使用の収入印紙は租税公課から資産「貯蔵品」へ振り替えます。',
     explanationSteps: [
       '資産計上：借方「貯蔵品 4,200」。',
@@ -497,24 +497,6 @@ export const JOURNAL_QUESTIONS_PACK6: JournalQuestion[] = [
       '期末振替：借方「繰越商品 145,000」・貸方「仕入 145,000」。',
     ],
     examTip: '相殺せず、仕入と繰越商品を2行ずつ書くのが基本ルールです。',
-    points: 3,
-  },
-  {
-    id: 'j-223',
-    targetYear: YEAR,
-    version: V,
-    section: 'q1',
-    topic: '決算整理',
-    difficulty: 'standard',
-    patternTag: '消耗品（決算整理・購入時費用計上）',
-    prompt: '購入時に「消耗品費」で処理していた事務用品¥25,000のうち、決算日に¥6,500が未使用で残っていた。',
-    debit: [{ account: '消耗品', amount: 6500 }],
-    credit: [{ account: '消耗品費', amount: 6500 }],
-    accountOptions: opts('消耗品', '消耗品費', '貯蔵品', '備品'),
-    summary: '購入時費用計上なので、未使用分だけを資産「消耗品」に振り替えます。',
-    explanationSteps: [
-      '残っている¥6,500を費用から除くため借方「消耗品 6,500」・貸方「消耗品費 6,500」。',
-    ],
     points: 3,
   },
 

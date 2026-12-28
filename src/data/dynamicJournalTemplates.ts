@@ -740,7 +740,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
           { account: '通信費', amount: stamps },
           { account: '租税公課', amount: revenueStamps },
         ],
-        accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品'),
+        accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品費'),
         summary: '未使用の切手は通信費、収入印紙は租税公課を減らして貯蔵品（資産）へ振り替えます。',
         explanationSteps: [
           `合計 ${fmt(stamps)} ＋ ${fmt(revenueStamps)} = ${fmt(total)} を借方「貯蔵品」。`,

@@ -50,6 +50,7 @@ import { resolveScoringScheme } from './utils/scoringScheme';
 import {
   computeNextReviewItem,
   getLocalDateKey,
+  isDeprecatedQuestionId,
 } from './utils/studyStats';
 
 const INITIAL_CALC_STATE: CalcState = {
@@ -347,7 +348,7 @@ export default function App() {
   const handleStartReview = useCallback(() => {
     const now = Date.now();
     const due = reviewQueue
-      .filter((r) => r.nextReviewAt <= now)
+      .filter((r) => r.nextReviewAt <= now && !isDeprecatedQuestionId(r.questionId))
       .sort((a, b) => a.nextReviewAt - b.nextReviewAt)
       .map((r) => ({ section: r.section, id: r.questionId }));
     if (due.length === 0) return;

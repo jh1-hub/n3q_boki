@@ -878,8 +878,25 @@ export const StudyRunnerView: React.FC<Props> = ({
     }
   };
 
+  if (!item || (!currentJournal && !currentTable)) {
+    return (
+      <div className="max-w-md mx-auto py-12 px-4 text-center space-y-4">
+        <p className="text-sm font-semibold text-slate-800">
+          この問題は現在利用できません（出題範囲の変更等により削除された可能性があります）。
+        </p>
+        <button
+          type="button"
+          onClick={onExit}
+          className="inline-flex items-center justify-center min-h-[42px] px-5 rounded-xl bg-[#0F766E] text-white text-xs font-semibold hover:bg-teal-800 transition-colors"
+        >
+          戻る
+        </button>
+      </div>
+    );
+  }
+
   const progressPct = Math.round(((index + (isGraded ? 1 : 0)) / session.queue.length) * 100);
-  const currentMeta = currentJournal ?? currentTable!;
+  const currentMeta = (currentJournal ?? currentTable)!;
   const isCorrect = jResult?.isCorrect ?? tResult?.isCorrect ?? false;
 
   return (

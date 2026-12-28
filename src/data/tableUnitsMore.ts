@@ -125,7 +125,7 @@ export const Q2_FULL_SETS_MORE: TableUnit[] = [
       p6Row(['6/10', '売掛金', 280000, '6/20', '給料', 220000]),
       p6Row(['6/22', '売上', 150000, '6/30', '小口現金', { blankId: 'b6' }]),
       p6Row(['', '', '', '6/30', '次月繰越', { blankId: 'b7' }]),
-      p6Row(['', '合計', { blankId: 'b5' }, '', '合計', 850000], 'subtotal'),
+      p6Row(['', '合計', { blankId: 'b5' }, '', '合計', '—'], 'subtotal'),
 
       banner('補助簿の選択', 6),
       {

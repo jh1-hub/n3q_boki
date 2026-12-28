@@ -646,25 +646,6 @@ export const JOURNAL_QUESTIONS_PACK7: JournalQuestion[] = [
 
   // === 決算整理 (+3問 → 計22問) ===
   {
-    id: 'j-260',
-    targetYear: YEAR,
-    version: V,
-    section: 'q1',
-    topic: '決算整理',
-    difficulty: 'standard',
-    patternTag: '消耗品（決算前資産残高と期末実査の差額）',
-    prompt: '決算整理前残高試算表に「消耗品 ¥18,000（資産）」が計上されている。期末実地棚卸の結果、未使用の消耗品が¥7,000残っていた。',
-    debit: [{ account: '消耗品費', amount: 11000 }],
-    credit: [{ account: '消耗品', amount: 11000 }],
-    accountOptions: opts('消耗品費', '消耗品', '貯蔵品', '通信費'),
-    summary: '資産残高¥18,000を期末実残¥7,000に合わせるため、使用額¥11,000を費用化します。',
-    explanationSteps: [
-      '当期使用額：18,000 − 7,000 = 11,000円。',
-      '借方「消耗品費 11,000」・貸方「消耗品 11,000」。',
-    ],
-    points: 3,
-  },
-  {
     id: 'j-261',
     targetYear: YEAR,
     version: V,
@@ -678,7 +659,7 @@ export const JOURNAL_QUESTIONS_PACK7: JournalQuestion[] = [
       { account: '通信費', amount: 4000 },
       { account: '租税公課', amount: 5000 },
     ],
-    accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品'),
+    accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品費'),
     summary: '切手とはがきは合計して「通信費」、収入印紙は「租税公課」を減らして貯蔵品とします。',
     explanationSteps: [
       '通信費控除：1,500 ＋ 2,500 = 4,000（貸方「通信費」）。',

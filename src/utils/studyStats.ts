@@ -883,6 +883,23 @@ export function computeNextReviewItem(
 }
 
 /**
+ * Deleted / retired question IDs kept strictly for backward-compatible
+ * filtering of historical attempts and review queues (IDs are never reused).
+ */
+export const DEPRECATED_QUESTION_IDS: ReadonlySet<string> = new Set([
+  'j-69',
+  'j-192',
+  'j-223',
+  'j-260',
+  'j-323',
+  'j-324',
+]);
+
+export function isDeprecatedQuestionId(id: string): boolean {
+  return DEPRECATED_QUESTION_IDS.has(id);
+}
+
+/**
  * Returns today's unresolved wrong questions from 今日の仕訳 ('today') and
  * サクッと一題 ('quick'). Chronological scan: a wrong answer in 'today' or
  * 'quick' adds the question, and a later correct answer in ANY mode resolves it.
@@ -893,7 +910,11 @@ export function getTodayDailyQuickWrongQueue(
 ): { section: SectionType; id: string }[] {
   const todayKey = getLocalDateKey(now);
   const todayAttempts = attempts
-    .filter((a) => getLocalDateKey(a.timestamp) === todayKey)
+    .filter(
+      (a) =>
+        getLocalDateKey(a.timestamp) === todayKey &&
+        !isDeprecatedQuestionId(a.questionId)
+    )
     .sort((a, b) => a.timestamp - b.timestamp);
 
   const pending = new Map<string, SectionType>();

@@ -804,7 +804,7 @@ export const JOURNAL_QUESTIONS_PACK4: JournalQuestion[] = [
       { account: '通信費', amount: 2400 },
       { account: '租税公課', amount: 3600 },
     ],
-    accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品'),
+    accountOptions: opts('貯蔵品', '通信費', '租税公課', '消耗品費'),
     summary: '未使用の切手は通信費、収入印紙は租税公課を減らして資産「貯蔵品」に振り替えます。',
     explanationSteps: [
       '合計 2,400 ＋ 3,600 = 6,000 を借方「貯蔵品 6,000」。',

@@ -55,25 +55,35 @@ export const QuestionPickerView: React.FC<Props> = ({
   const setFilter = onChangeFilter ?? setInternalFilter;
 
   const items: PickerRowItem[] = useMemo(() => {
-    if (config.kind === 'today-wrong') {
-      return getTodayDailyQuickWrongQueue(attempts).map((q) => ({
-        section: q.section,
-        id: q.id,
-        isCorrect: false,
-      }));
-    }
-    if (!config.dateKey || !config.topic) return [];
-    const { days } = computeHistoryDayLogs(attempts, []);
-    const day = days.find((d) => d.dateKey === config.dateKey);
-    const tp = day?.topics.find((t) => t.topic === config.topic);
-    if (!tp) return [];
-    return tp.questionEntries.map((e) => ({
-      section: e.section,
-      id: e.id,
-      isCorrect: e.lastIsCorrect,
-      attemptCount: e.attemptCount,
-      correctCount: e.correctCount,
-    }));
+    const raw: PickerRowItem[] =
+      config.kind === 'today-wrong'
+        ? getTodayDailyQuickWrongQueue(attempts).map((q) => ({
+            section: q.section,
+            id: q.id,
+            isCorrect: false,
+          }))
+        : !config.dateKey || !config.topic
+        ? []
+        : (() => {
+            const { days } = computeHistoryDayLogs(attempts, []);
+            const day = days.find((d) => d.dateKey === config.dateKey);
+            const tp = day?.topics.find((t) => t.topic === config.topic);
+            if (!tp) return [];
+            return tp.questionEntries.map((e) => ({
+              section: e.section,
+              id: e.id,
+              isCorrect: e.lastIsCorrect,
+              attemptCount: e.attemptCount,
+              correctCount: e.correctCount,
+            }));
+          })();
+    return raw.filter((entry) => {
+      const qJournal =
+        entry.section === 'q1' ? resolveJournalQuestion(entry.id) : undefined;
+      const qTable =
+        entry.section !== 'q1' ? resolveTableUnit(entry.id) : undefined;
+      return Boolean(qJournal ?? qTable);
+    });
   }, [config, attempts]);
 
   const wrongCount = items.filter((i) => !i.isCorrect).length;

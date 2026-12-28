@@ -514,7 +514,7 @@ export const JOURNAL_QUESTIONS_MORE: JournalQuestion[] = [
     prompt: '事務用デスク（耐用年数8年）¥120,000を現金で購入した際、誤って借方「消耗品費 120,000」・貸方「現金 120,000」と仕訳していた。訂正仕訳を行いなさい。なお、訂正にあたっては、記録の誤りのみを部分的に修正する方法（相殺後の純額）によること。',
     debit: [{ account: '備品', amount: 120000 }],
     credit: [{ account: '消耗品費', amount: 120000 }],
-    accountOptions: opts('備品', '消耗品費', '消耗品', '修繕費'),
+    accountOptions: opts('備品', '消耗品費', '建物', '修繕費'),
     summary: '正しい資産科目「備品」を立て、誤って計上した費用「消耗品費」を貸方で消します。',
     explanationSteps: [
       '誤仕訳: 消耗品費 / 現金。正仕訳: 備品 / 現金。',

@@ -36,6 +36,7 @@ import {
   getLocalDateKey,
   getSectionLabel,
 } from '../utils/studyEngine';
+import { isDeprecatedQuestionId } from '../utils/studyStats';
 import { DonutChart } from './DonutChart';
 import { WeeklyRingChart } from './WeeklyRingChart';
 
@@ -86,10 +87,10 @@ export const HistoryView: React.FC<Props> = ({
 
   const now = Date.now();
   const dueItems = reviewQueue
-    .filter((r) => r.nextReviewAt <= now)
+    .filter((r) => r.nextReviewAt <= now && !isDeprecatedQuestionId(r.questionId))
     .sort((a, b) => a.nextReviewAt - b.nextReviewAt);
   const upcomingItems = reviewQueue
-    .filter((r) => r.nextReviewAt > now)
+    .filter((r) => r.nextReviewAt > now && !isDeprecatedQuestionId(r.questionId))
     .sort((a, b) => a.nextReviewAt - b.nextReviewAt);
 
   const overall = useMemo(
@@ -1152,7 +1153,9 @@ export const HistoryView: React.FC<Props> = ({
                     : [];
                 const weights = getScoringSchemeWeights(ex.scoringScheme);
                 const retryQueue: { section: 'q1' | 'q2' | 'q3'; id: string }[] = [
-                  ...(ex.wrongQ1Ids ?? []).map((id) => ({ section: 'q1' as const, id })),
+                  ...(ex.wrongQ1Ids ?? [])
+                    .filter((id) => !isDeprecatedQuestionId(id))
+                    .map((id) => ({ section: 'q1' as const, id })),
                   ...(ex.q2Score < weights.q2 && q2Unit ? [{ section: 'q2' as const, id: q2Unit.id }] : []),
                   ...(ex.q3Score < weights.q3 && q3Unit ? [{ section: 'q3' as const, id: q3Unit.id }] : []),
                 ];
@@ -1304,7 +1307,7 @@ export const HistoryView: React.FC<Props> = ({
           )}
         </div>
 
-        {reviewQueue.length === 0 ? (
+        {dueItems.length === 0 && upcomingItems.length === 0 ? (
           <p className="text-xs text-slate-500 py-2">
             誤答した問題や解答した問題がここに自動登録されます。
           </p>

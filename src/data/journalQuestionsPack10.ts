@@ -728,7 +728,7 @@ export const JOURNAL_QUESTIONS_PACK10: JournalQuestion[] = [
     prompt: '決算日において、当期中に通信費として計上していた郵便切手のうち、未使用分¥3,200が残っていた。',
     debit: [{ account: '貯蔵品', amount: 3200 }],
     credit: [{ account: '通信費', amount: 3200 }],
-    accountOptions: opts('貯蔵品', '通信費', '消耗品', '租税公課'),
+    accountOptions: opts('貯蔵品', '通信費', '消耗品費', '租税公課'),
     summary: '未使用の切手・収入印紙は決算時に資産勘定の「貯蔵品」へ振り替えます。',
     explanationSteps: [
       '残っている切手¥3,200は翌期に使えるため借方「貯蔵品 3,200」。',

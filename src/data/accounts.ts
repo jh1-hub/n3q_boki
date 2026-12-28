@@ -31,7 +31,6 @@ export const ACCOUNT_GROUPS: AccountGroup[] = [
       '未収収益',
       '未収利息',
       '未収家賃',
-      '消耗品',
       '貯蔵品',
       '差入保証金',
       '受取商品券',

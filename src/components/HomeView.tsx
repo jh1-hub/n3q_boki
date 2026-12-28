@@ -31,6 +31,7 @@ import {
   getLocalDateKey,
   getNextExamCountdown,
   getTodayDailyQuickWrongQueue,
+  isDeprecatedQuestionId,
 } from '../utils/studyStats';
 import { WeeklyRingChart } from './WeeklyRingChart';
 import { PWAInstallButton } from './PWAControls';
@@ -85,7 +86,9 @@ export const HomeView: React.FC<Props> = ({
   const [editingExamDate, setEditingExamDate] = useState(false);
   const now = Date.now();
   const weights = getScoringSchemeWeights(scoringScheme);
-  const dueCount = reviewQueue.filter((r) => r.nextReviewAt <= now).length;
+  const dueCount = reviewQueue.filter(
+    (r) => r.nextReviewAt <= now && !isDeprecatedQuestionId(r.questionId)
+  ).length;
   const q1Acc = computeSectionAccuracy(attempts, 'q1', 10);
   const q2Acc = computeSectionAccuracy(attempts, 'q2', 10);
   const q3Acc = computeSectionAccuracy(attempts, 'q3', 10);
