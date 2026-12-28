@@ -23,6 +23,12 @@ import {
   isDynamicTableUnitId,
   resolveDynamicTableUnit,
 } from './dynamicTableTemplates';
+import {
+  Q2_FULL_SETS_MORE,
+  Q2_MINI_QUESTIONS_MORE,
+  Q3_FULL_SETS_MORE,
+  Q3_MINI_QUESTIONS_MORE,
+} from './tableUnitsMore';
 
 const V = '1.0.0';
 const YEAR = 2027;
@@ -1286,6 +1292,7 @@ export const Q2_FULL_SETS: TableUnit[] = [
   ...Q2_FULL_SETS_PAST_STYLE,
   ...Q2_FULL_SETS_DEEP,
   ...Q2_WORD_BANK_FULL_SETS,
+  ...Q2_FULL_SETS_MORE,
 ].map(applyQ2AuthenticTable);
 
 export const Q3_FULL_SETS: TableUnit[] = [
@@ -1293,17 +1300,20 @@ export const Q3_FULL_SETS: TableUnit[] = [
   ...Q3_FULL_SETS_EXTRA,
   ...Q3_FULL_SETS_PAST_STYLE,
   ...Q3_FULL_SETS_DEEP,
+  ...Q3_FULL_SETS_MORE,
 ].map(applyQ3AuthenticTable);
 
 export const Q2_MINI_QUESTIONS: TableUnit[] = [
   ...Q2_MINI_QUESTIONS_BASE,
   ...Q2_MINI_QUESTIONS_EXTRA,
   ...Q2_WORD_BANK_MINIS,
+  ...Q2_MINI_QUESTIONS_MORE,
 ];
 
 export const Q3_MINI_QUESTIONS: TableUnit[] = [
   ...Q3_MINI_QUESTIONS_BASE,
   ...Q3_MINI_QUESTIONS_EXTRA,
+  ...Q3_MINI_QUESTIONS_MORE,
 ];
 
 export const ALL_TABLE_UNITS: TableUnit[] = [

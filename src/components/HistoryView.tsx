@@ -784,11 +784,44 @@ export const HistoryView: React.FC<Props> = ({
                       {day.topics.length > 0 && (
                         <div className="space-y-1.5">
                           <p className="text-[11px] font-semibold text-slate-600">
-                            分野別内訳（正解 / 解答数）
+                            分野別内訳（タップで同じ問題に挑戦）
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                             {day.topics.map((tp) => {
                               const r = Math.round((tp.correct / tp.count) * 100);
+                              const canRetry = !!onRetryMockWrong && tp.questionQueue.length > 0;
+                              if (canRetry) {
+                                return (
+                                  <button
+                                    key={tp.topic}
+                                    type="button"
+                                    onClick={() =>
+                                      onRetryMockWrong(
+                                        tp.questionQueue,
+                                        `${day.displayDate} ${tp.topic} の再挑戦`
+                                      )
+                                    }
+                                    className="w-full text-left flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-slate-200 hover:border-teal-400 hover:bg-teal-50/40 active:scale-[0.99] transition-colors"
+                                  >
+                                    <span className="text-slate-800 font-medium truncate">
+                                      {tp.topic}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 shrink-0">
+                                      <span>
+                                        {tp.correct}/{tp.count}
+                                      </span>
+                                      <span
+                                        className={`font-semibold ${
+                                          r >= 70 ? 'text-emerald-700' : 'text-amber-700'
+                                        }`}
+                                      >
+                                        {r}%
+                                      </span>
+                                      <RotateCcw className="w-3 h-3 text-[#0F766E] ml-0.5" />
+                                    </span>
+                                  </button>
+                                );
+                              }
                               return (
                                 <div
                                   key={tp.topic}

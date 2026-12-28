@@ -377,6 +377,21 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [attempts, reviewQueue]);
 
+  const handleStartTodayWrongReview = useCallback(
+    (queue: { section: SectionType; id: string }[]) => {
+      if (queue.length === 0) return;
+      setStudySession({
+        sessionKey: `today-wrong-${Date.now()}`,
+        title: '今日の間違い復習',
+        mode: 'review',
+        queue,
+      });
+      setView('study');
+      window.scrollTo({ top: 0 });
+    },
+    []
+  );
+
   const handleStartMockExam = useCallback(
     async (set: MockExamSet, kind: 'fixed' | 'random') => {
       const { Q2_FULL_SETS, Q3_FULL_SETS } = await import('./data/tableUnits');
@@ -667,6 +682,7 @@ export default function App() {
             onStartTargetedFive={() => {
               void handleStartTargetedFive();
             }}
+            onStartTodayWrongReview={handleStartTodayWrongReview}
             onStartReview={handleStartReview}
             onResumeExam={() => setView('mock-exam')}
             onResumeStudyDraft={handleResumeStudyDraft}

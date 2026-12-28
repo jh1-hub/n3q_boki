@@ -106,6 +106,15 @@ export const Q3_ADJUSTING_ENTRIES: Record<string, AdjustingEntry[]> = {
     { label: '未払法定福利費', debit: [{ account: '法定福利費', amount: 15000 }], credit: [{ account: '未払費用', amount: 15000 }] },
     { label: '消費税確定', debit: [{ account: '仮受消費税', amount: 180000 }], credit: [{ account: '仮払消費税', amount: 110000 }, { account: '未払消費税', amount: 70000 }] },
   ],
+  'q3-set-12': [
+    { label: '売上原価（期首）', debit: [{ account: '仕入', amount: 100000 }], credit: [{ account: '繰越商品', amount: 100000 }] },
+    { label: '売上原価（期末）', debit: [{ account: '繰越商品', amount: 120000 }], credit: [{ account: '仕入', amount: 120000 }] },
+    { label: '貸倒引当金', debit: [{ account: '貸倒引当金繰入', amount: 4000 }], credit: [{ account: '貸倒引当金', amount: 4000 }] },
+    { label: '減価償却', debit: [{ account: '減価償却費', amount: 30000 }], credit: [{ account: '備品減価償却累計額', amount: 30000 }] },
+    { label: '前払家賃', debit: [{ account: '前払家賃', amount: 10000 }], credit: [{ account: '支払家賃', amount: 10000 }] },
+    { label: '貯蔵品振替', debit: [{ account: '貯蔵品', amount: 6000 }], credit: [{ account: '通信費', amount: 6000 }] },
+    { label: '未払利息', debit: [{ account: '支払利息', amount: 5000 }], credit: [{ account: '未払利息', amount: 5000 }] },
+  ],
 };
 
 export function getAdjustingEntries(unitId: string): AdjustingEntry[] | undefined {

@@ -19,6 +19,7 @@ import type {
   MockExamRecord,
   ReviewItem,
   ScoringScheme,
+  SectionType,
 } from '../types';
 import type { DailyJournalDraft, StudySessionDraft } from '../utils/db';
 import { getScoringSchemeWeights } from '../utils/scoringScheme';
@@ -30,6 +31,7 @@ import {
   formatStudyDuration,
   getLocalDateKey,
   getNextExamCountdown,
+  getTodayDailyQuickWrongQueue,
 } from '../utils/studyStats';
 import { WeeklyRingChart } from './WeeklyRingChart';
 import { PWAInstallButton } from './PWAControls';
@@ -49,6 +51,7 @@ interface Props {
   onStartDaily: () => void;
   onStartNewDaily: (excludeIds?: string[]) => void;
   onStartTargetedFive: () => void;
+  onStartTodayWrongReview?: (queue: { section: SectionType; id: string }[]) => void;
   onStartReview: () => void;
   onResumeExam: () => void;
   onResumeStudyDraft?: () => void;
@@ -72,6 +75,7 @@ export const HomeView: React.FC<Props> = ({
   onStartDaily,
   onStartNewDaily,
   onStartTargetedFive,
+  onStartTodayWrongReview,
   onStartReview,
   onResumeExam,
   onResumeStudyDraft,
@@ -101,6 +105,7 @@ export const HomeView: React.FC<Props> = ({
   const todayQuickCount = attempts.filter(
     (a) => a.mode === 'quick' && getLocalDateKey(a.timestamp) === todayKey
   ).length;
+  const todayWrongQueue = getTodayDailyQuickWrongQueue(attempts, now);
 
   const dailyDoneCount = dailyDraft ? dailyDraft.results.length : 0;
   const dailyTotalCount = dailyDraft ? dailyDraft.queue.length : 5;
@@ -357,7 +362,34 @@ export const HomeView: React.FC<Props> = ({
         </button>
       </section>
 
-      {/* Quick launcher: Weakest topic 5 (or unattempted 5) */}
+      {/* Today's batch wrong review from 今日の仕訳 & サクッと一題 */}
+      {todayWrongQueue.length > 0 && onStartTodayWrongReview && (
+        <button
+          type="button"
+          onClick={() => onStartTodayWrongReview(todayWrongQueue)}
+          className="w-full text-left rounded-2xl border border-rose-200 bg-rose-50 hover:border-rose-400 text-rose-950 px-4 py-3 flex items-center justify-between gap-3 transition-colors active:scale-[0.995]"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-rose-200/70 text-rose-900">
+              <RotateCcw className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold truncate">
+                今日の間違い復習（{todayWrongQueue.length}問）
+              </p>
+              <p className="text-[11px] text-rose-800 truncate">
+                今日の仕訳・サクッと一題で間違えた問題をまとめて解き直し
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 text-rose-900">
+            <span>復習</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+        </button>
+      )}
+
+      {/* Quick launcher: Weakest topic 3 (or unattempted 3) */}
       <button
         type="button"
         onClick={onStartTargetedFive}

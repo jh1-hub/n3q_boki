@@ -61,6 +61,155 @@ const BODY_FONT_CLASS: Record<QuestionFontSize, string> = {
   lg: 'text-sm sm:text-base leading-relaxed',
 };
 
+function formatBlankDisplayValue(
+  inputType: 'number' | 'select',
+  raw: string | number | undefined,
+  unitSuffix?: string
+): string {
+  if (raw === undefined || raw === null) return '（未入力）';
+  const s = String(raw).trim();
+  if (s === '') return '（未入力）';
+  if (inputType === 'number') {
+    const cleaned = Number(s.replace(/,/g, ''));
+    return Number.isFinite(cleaned) ? `${formatNumber(cleaned)}${unitSuffix ?? ''}` : s;
+  }
+  return s;
+}
+
+const AdjustingEntriesTable: React.FC<{ unitId: string }> = ({ unitId }) => {
+  const entries = getAdjustingEntries(unitId);
+  if (!entries || entries.length === 0) return null;
+  return (
+    <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+      <p className="px-3 py-2 text-[11px] font-semibold text-slate-800 bg-slate-50 border-b border-slate-200">
+        決算整理仕訳の答え合わせ
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-[11px]">
+          <thead>
+            <tr className="bg-slate-50/70 text-slate-500">
+              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200 whitespace-nowrap">
+                項目
+              </th>
+              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">
+                借方
+              </th>
+              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">
+                貸方
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-slate-800">
+            {entries.map((entry, idx) => (
+              <tr key={idx}>
+                <td className="px-2.5 py-1.5 text-slate-500 whitespace-nowrap align-top">
+                  {entry.label}
+                </td>
+                <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
+                  {entry.debit.map((l, i) => (
+                    <div key={i} className="whitespace-nowrap">
+                      {l.account} {formatNumber(l.amount)}
+                    </div>
+                  ))}
+                </td>
+                <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
+                  {entry.credit.map((l, i) => (
+                    <div key={i} className="whitespace-nowrap">
+                      {l.account} {formatNumber(l.amount)}
+                    </div>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+const TableBlankReviewList: React.FC<{
+  unit: TableUnit;
+  result: ReturnType<typeof gradeTableUnit>;
+}> = ({ unit, result }) => {
+  const correctBlankCount = unit.blanks.filter(
+    (b) => result.blankResults[b.id]?.isCorrect
+  ).length;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 px-0.5">
+        <span>空欄別の正誤・解説（全{unit.blanks.length}空欄）</span>
+        <span className="font-mono tabular-nums">
+          正解 {correctBlankCount} / {unit.blanks.length} · {result.earnedPoints} /{' '}
+          {result.maxPoints}点
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        {unit.blanks.map((blank) => {
+          const br = result.blankResults[blank.id];
+          const ok = br?.isCorrect ?? false;
+          const userText = formatBlankDisplayValue(
+            blank.inputType,
+            br?.userValue,
+            blank.unit
+          );
+          const expectedText = formatBlankDisplayValue(
+            blank.inputType,
+            br?.expected ?? blank.answer,
+            blank.unit
+          );
+          return (
+            <div
+              key={blank.id}
+              className={`rounded-xl border p-2.5 space-y-1 text-xs ${
+                ok
+                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                  : 'border-rose-200 bg-rose-50/70 text-rose-950'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {ok ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  ) : (
+                    <XCircle className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+                  )}
+                  <span className="font-bold text-[11px] shrink-0">
+                    {ok ? '正解' : '不正解'}
+                  </span>
+                  <span className="font-semibold text-slate-900 truncate">
+                    {blank.label}
+                  </span>
+                </div>
+                <span className="font-mono tabular-nums text-[11px] text-slate-600 shrink-0">
+                  {ok ? blank.points : 0}/{blank.points}点
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono tabular-nums pl-5">
+                <span className={ok ? 'text-emerald-900' : 'text-rose-800'}>
+                  <span className="font-sans text-slate-600">あなた：</span>
+                  {userText}
+                </span>
+                {!ok && (
+                  <span className="text-emerald-800 font-semibold">
+                    <span className="font-sans font-medium text-slate-600">正解：</span>
+                    {expectedText}
+                  </span>
+                )}
+              </div>
+              {blank.explanation && (
+                <p className="text-[11px] text-slate-700 leading-relaxed pl-5">
+                  {blank.explanation}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 interface Props {
   session: StudySession;
   cardCollection: Record<string, CardOwnedRecord>;
@@ -540,6 +689,16 @@ export const StudyRunnerView: React.FC<Props> = ({
                         </div>
                       )}
 
+                      {qTable && (
+                        <div className="space-y-3">
+                          <TableBlankReviewList
+                            unit={qTable}
+                            result={gradeTableUnit(qTable, tableAnswers[reviewKey])}
+                          />
+                          <AdjustingEntriesTable unitId={qTable.id} />
+                        </div>
+                      )}
+
                       <p className="text-slate-800 leading-relaxed font-medium">
                         {meta.summary}
                       </p>
@@ -913,6 +1072,13 @@ export const StudyRunnerView: React.FC<Props> = ({
               </div>
             )}
 
+            {/* Show all blank-by-blank results & explanations immediately for Q2/Q3 */}
+            {currentTable && tResult && (
+              <div className="pt-1">
+                <TableBlankReviewList unit={currentTable} result={tResult} />
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setShowDetail((v) => !v)}
@@ -926,52 +1092,18 @@ export const StudyRunnerView: React.FC<Props> = ({
               ) : (
                 <>
                   <ChevronDown className="w-4 h-4" />
-                  <span>詳細解説・計算過程を見る</span>
+                  <span>
+                    {currentTable
+                      ? '決算整理仕訳・全体の計算過程を見る'
+                      : '詳細解説・計算過程を見る'}
+                  </span>
                 </>
               )}
             </button>
 
             {showDetail && (
               <div className="pt-2 border-t border-current/15 space-y-2.5 text-xs leading-relaxed">
-                {currentTable && (() => {
-                  const entries = getAdjustingEntries(currentTable.id);
-                  if (!entries || entries.length === 0) return null;
-                  return (
-                    <div className="rounded-xl bg-white/85 border border-current/15 overflow-hidden">
-                      <p className="px-3 py-2 text-[11px] font-semibold text-slate-800 bg-slate-50 border-b border-slate-200">
-                        決算整理仕訳の答え合わせ
-                      </p>
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-[11px]">
-                          <thead>
-                            <tr className="bg-slate-50/70 text-slate-500">
-                              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200 whitespace-nowrap">項目</th>
-                              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">借方</th>
-                              <th className="px-2.5 py-1.5 text-left font-semibold border-b border-slate-200">貸方</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-slate-800">
-                            {entries.map((entry, idx) => (
-                              <tr key={idx}>
-                                <td className="px-2.5 py-1.5 text-slate-500 whitespace-nowrap align-top">{entry.label}</td>
-                                <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
-                                  {entry.debit.map((l, i) => (
-                                    <div key={i} className="whitespace-nowrap">{l.account} {formatNumber(l.amount)}</div>
-                                  ))}
-                                </td>
-                                <td className="px-2.5 py-1.5 font-mono tabular-nums align-top">
-                                  {entry.credit.map((l, i) => (
-                                    <div key={i} className="whitespace-nowrap">{l.account} {formatNumber(l.amount)}</div>
-                                  ))}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  );
-                })()}
+                {currentTable && <AdjustingEntriesTable unitId={currentTable.id} />}
                 <ul className="space-y-1.5 list-disc list-inside">
                   {currentMeta.explanationSteps.map((st, idx) => (
                     <li key={idx}>{st}</li>

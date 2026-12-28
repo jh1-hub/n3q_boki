@@ -539,6 +539,19 @@ export const TableUnitView: React.FC<Props> = ({
             </div>
           )}
 
+          {showCalcButton && onOpenCalc && !graded && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onOpenCalc}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium text-xs min-h-[32px] whitespace-nowrap shrink-0"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>電卓</span>
+              </button>
+            </div>
+          )}
+
           {/* Prev / Next blank buttons */}
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <button
@@ -736,11 +749,25 @@ export const TableUnitView: React.FC<Props> = ({
             </table>
           </FitScaleBox>
 
-          {mode === 'study' && unit.blanks.length > 1 && !graded && (
-            <p className="text-xs text-slate-500">
-              表中の空欄をタップすると、入力値を保持したまま空欄単位の拡大画面へ戻ります。
-            </p>
-          )}
+          <div className="flex items-center justify-between gap-2">
+            {mode === 'study' && unit.blanks.length > 1 && !graded ? (
+              <p className="text-xs text-slate-500">
+                表中の空欄をタップすると、入力値を保持したまま空欄単位の拡大画面へ戻ります。
+              </p>
+            ) : (
+              <span />
+            )}
+            {showCalcButton && onOpenCalc && !graded && (
+              <button
+                type="button"
+                onClick={onOpenCalc}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium text-xs min-h-[32px] whitespace-nowrap shrink-0"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>電卓</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

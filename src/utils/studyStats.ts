@@ -632,7 +632,12 @@ export interface HistoryDayLog {
   accuracy: number | null;
   durationSec: number;
   exams: MockExamRecord[];
-  topics: { topic: string; count: number; correct: number }[];
+  topics: {
+    topic: string;
+    count: number;
+    correct: number;
+    questionQueue: { section: SectionType; id: string }[];
+  }[];
 }
 
 export function computeHistoryDayLogs(
@@ -652,7 +657,15 @@ export function computeHistoryDayLogs(
     wrongCount: number;
     durationSec: number;
     exams: MockExamRecord[];
-    topicMap: Map<string, { count: number; correct: number }>;
+    topicMap: Map<
+      string,
+      {
+        count: number;
+        correct: number;
+        questionIds: Set<string>;
+        questionQueue: { section: SectionType; id: string }[];
+      }
+    >;
   }
 
   const dayMap = new Map<string, MutableDay>();
@@ -692,9 +705,18 @@ export function computeHistoryDayLogs(
     if (a.mode !== 'exam' && typeof a.durationSec === 'number' && a.durationSec > 0) {
       day.durationSec += Math.min(600, Math.round(a.durationSec));
     }
-    const tp = day.topicMap.get(a.topic) ?? { count: 0, correct: 0 };
+    const tp = day.topicMap.get(a.topic) ?? {
+      count: 0,
+      correct: 0,
+      questionIds: new Set<string>(),
+      questionQueue: [],
+    };
     tp.count += 1;
     if (a.isCorrect) tp.correct += 1;
+    if (!tp.questionIds.has(a.questionId)) {
+      tp.questionIds.add(a.questionId);
+      tp.questionQueue.push({ section: a.section, id: a.questionId });
+    }
     day.topicMap.set(a.topic, tp);
   }
 
@@ -712,7 +734,12 @@ export function computeHistoryDayLogs(
     .map((d) => {
       monthSet.add(d.monthKey);
       const topics = Array.from(d.topicMap.entries())
-        .map(([topic, s]) => ({ topic, count: s.count, correct: s.correct }))
+        .map(([topic, s]) => ({
+          topic,
+          count: s.count,
+          correct: s.correct,
+          questionQueue: s.questionQueue,
+        }))
         .sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
       return {
         dateKey: d.dateKey,
@@ -821,4 +848,30 @@ export function computeNextReviewItem(
     lastResult: true,
     updatedAt: now,
   };
+}
+
+/**
+ * Returns today's unresolved wrong questions from 今日の仕訳 ('today') and
+ * サクッと一題 ('quick'). Chronological scan: a wrong answer in 'today' or
+ * 'quick' adds the question, and a later correct answer in ANY mode resolves it.
+ */
+export function getTodayDailyQuickWrongQueue(
+  attempts: AttemptRecord[],
+  now = Date.now()
+): { section: SectionType; id: string }[] {
+  const todayKey = getLocalDateKey(now);
+  const todayAttempts = attempts
+    .filter((a) => getLocalDateKey(a.timestamp) === todayKey)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  const pending = new Map<string, SectionType>();
+  for (const a of todayAttempts) {
+    if (!a.isCorrect && (a.mode === 'today' || a.mode === 'quick')) {
+      pending.set(a.questionId, a.section);
+    } else if (a.isCorrect && pending.has(a.questionId)) {
+      pending.delete(a.questionId);
+    }
+  }
+
+  return Array.from(pending.entries()).map(([id, section]) => ({ section, id }));
 }
