@@ -222,6 +222,7 @@ export type AppView =
   | 'today'
   | 'topics'
   | 'study'
+  | 'question-picker'
   | 'mock-select'
   | 'mock-exam'
   | 'mock-result'

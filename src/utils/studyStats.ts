@@ -618,6 +618,14 @@ export function computeMonthlyActivitySeries(
   return series;
 }
 
+export interface HistoryTopicQuestionEntry {
+  section: SectionType;
+  id: string;
+  lastIsCorrect: boolean;
+  correctCount: number;
+  attemptCount: number;
+}
+
 export interface HistoryDayLog {
   dateKey: string;
   monthKey: string;
@@ -637,6 +645,7 @@ export interface HistoryDayLog {
     count: number;
     correct: number;
     questionQueue: { section: SectionType; id: string }[];
+    questionEntries: HistoryTopicQuestionEntry[];
   }[];
 }
 
@@ -664,6 +673,7 @@ export function computeHistoryDayLogs(
         correct: number;
         questionIds: Set<string>;
         questionQueue: { section: SectionType; id: string }[];
+        entryMap: Map<string, HistoryTopicQuestionEntry & { lastTs: number }>;
       }
     >;
   }
@@ -710,12 +720,31 @@ export function computeHistoryDayLogs(
       correct: 0,
       questionIds: new Set<string>(),
       questionQueue: [],
+      entryMap: new Map<string, HistoryTopicQuestionEntry & { lastTs: number }>(),
     };
     tp.count += 1;
     if (a.isCorrect) tp.correct += 1;
     if (!tp.questionIds.has(a.questionId)) {
       tp.questionIds.add(a.questionId);
       tp.questionQueue.push({ section: a.section, id: a.questionId });
+    }
+    const existingEntry = tp.entryMap.get(a.questionId);
+    if (!existingEntry) {
+      tp.entryMap.set(a.questionId, {
+        section: a.section,
+        id: a.questionId,
+        lastIsCorrect: a.isCorrect,
+        correctCount: a.isCorrect ? 1 : 0,
+        attemptCount: 1,
+        lastTs: a.timestamp,
+      });
+    } else {
+      existingEntry.attemptCount += 1;
+      if (a.isCorrect) existingEntry.correctCount += 1;
+      if (a.timestamp >= existingEntry.lastTs) {
+        existingEntry.lastIsCorrect = a.isCorrect;
+        existingEntry.lastTs = a.timestamp;
+      }
     }
     day.topicMap.set(a.topic, tp);
   }
@@ -739,6 +768,9 @@ export function computeHistoryDayLogs(
           count: s.count,
           correct: s.correct,
           questionQueue: s.questionQueue,
+          questionEntries: Array.from(s.entryMap.values()).map(
+            ({ lastTs: _lastTs, ...rest }) => rest
+          ),
         }))
         .sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
       return {

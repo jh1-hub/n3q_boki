@@ -48,6 +48,7 @@ interface Props {
   onUpdateSettings: (next: AppSettings) => void;
   onStartReview: () => void;
   onRetryMockWrong?: (queue: { section: 'q1' | 'q2' | 'q3'; id: string }[], title?: string) => void;
+  onOpenTopicPicker?: (dateKey: string, displayDate: string, topic: string) => void;
   onRestoreBackup: (payload: BackupPayload) => Promise<void>;
   onResetAll: () => Promise<void>;
 }
@@ -65,6 +66,7 @@ export const HistoryView: React.FC<Props> = ({
   onUpdateSettings,
   onStartReview,
   onRetryMockWrong,
+  onOpenTopicPicker,
   onRestoreBackup,
   onResetAll,
 }) => {
@@ -784,23 +786,30 @@ export const HistoryView: React.FC<Props> = ({
                       {day.topics.length > 0 && (
                         <div className="space-y-1.5">
                           <p className="text-[11px] font-semibold text-slate-600">
-                            分野別内訳（タップで同じ問題に挑戦）
+                            分野別内訳（タップで問題一覧・正誤を確認）
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                             {day.topics.map((tp) => {
                               const r = Math.round((tp.correct / tp.count) * 100);
-                              const canRetry = !!onRetryMockWrong && tp.questionQueue.length > 0;
-                              if (canRetry) {
+                              const canOpenPicker =
+                                !!onOpenTopicPicker && tp.questionEntries.length > 0;
+                              const canRetry =
+                                !!onRetryMockWrong && tp.questionQueue.length > 0;
+                              if (canOpenPicker || canRetry) {
                                 return (
                                   <button
                                     key={tp.topic}
                                     type="button"
-                                    onClick={() =>
-                                      onRetryMockWrong(
-                                        tp.questionQueue,
-                                        `${day.displayDate} ${tp.topic} の再挑戦`
-                                      )
-                                    }
+                                    onClick={() => {
+                                      if (canOpenPicker) {
+                                        onOpenTopicPicker(day.dateKey, day.displayDate, tp.topic);
+                                      } else if (canRetry) {
+                                        onRetryMockWrong(
+                                          tp.questionQueue,
+                                          `${day.displayDate} ${tp.topic} の再挑戦`
+                                        );
+                                      }
+                                    }}
                                     className="w-full text-left flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-slate-200 hover:border-teal-400 hover:bg-teal-50/40 active:scale-[0.99] transition-colors"
                                   >
                                     <span className="text-slate-800 font-medium truncate">

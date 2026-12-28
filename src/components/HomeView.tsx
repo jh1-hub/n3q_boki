@@ -19,7 +19,6 @@ import type {
   MockExamRecord,
   ReviewItem,
   ScoringScheme,
-  SectionType,
 } from '../types';
 import type { DailyJournalDraft, StudySessionDraft } from '../utils/db';
 import { getScoringSchemeWeights } from '../utils/scoringScheme';
@@ -51,7 +50,7 @@ interface Props {
   onStartDaily: () => void;
   onStartNewDaily: (excludeIds?: string[]) => void;
   onStartTargetedFive: () => void;
-  onStartTodayWrongReview?: (queue: { section: SectionType; id: string }[]) => void;
+  onStartTodayWrongReview?: () => void;
   onStartReview: () => void;
   onResumeExam: () => void;
   onResumeStudyDraft?: () => void;
@@ -366,7 +365,7 @@ export const HomeView: React.FC<Props> = ({
       {todayWrongQueue.length > 0 && onStartTodayWrongReview && (
         <button
           type="button"
-          onClick={() => onStartTodayWrongReview(todayWrongQueue)}
+          onClick={onStartTodayWrongReview}
           className="w-full text-left rounded-2xl border border-rose-200 bg-rose-50 hover:border-rose-400 text-rose-950 px-4 py-3 flex items-center justify-between gap-3 transition-colors active:scale-[0.995]"
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -378,12 +377,12 @@ export const HomeView: React.FC<Props> = ({
                 今日の間違い復習（{todayWrongQueue.length}問）
               </p>
               <p className="text-[11px] text-rose-800 truncate">
-                今日の仕訳・サクッと一題で間違えた問題をまとめて解き直し
+                リストから選んで1問ずつ復習できます
               </p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 text-rose-900">
-            <span>復習</span>
+            <span>一覧</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </span>
         </button>

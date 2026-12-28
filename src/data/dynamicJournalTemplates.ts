@@ -346,7 +346,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         topic: '固定資産',
         difficulty: 'advanced',
         patternTag: '数値ランダム：固定資産期中売却',
-        prompt: `取得原価¥${fmt(cost)}、前期末までの減価償却累計額¥${fmt(accum)}の備品を、当期首から${months}か月経過後に¥${fmt(price)}で売却し、代金は翌月末に受け取ることとした（耐用年数${years}年、残存価額ゼロ、定額法・間接法）。`,
+        prompt: `取得原価¥${fmt(cost)}、前期末までの減価償却累計額¥${fmt(accum)}の備品を、当期首から${months}か月経過後に¥${fmt(price)}で売却し、代金は翌月末に受け取ることとした（耐用年数${years}年、残存価額ゼロ、定額法・間接法）。当期の減価償却費は月割で計上する。`,
         debit: isGain
           ? [
               { account: '備品減価償却累計額', amount: accum },

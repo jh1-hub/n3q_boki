@@ -9,6 +9,7 @@ import {
 import { HomeView } from './components/HomeView';
 import type { ExamFinishPayload } from './components/MockExamView';
 import { OfflineIndicator } from './components/PWAControls';
+import type { QuestionPickerConfig } from './components/QuestionPickerView';
 import type { StudySession } from './components/StudyRunnerView';
 import type {
   AppSettings,
@@ -86,6 +87,9 @@ const StudyRunnerView = lazy(() =>
 const TopicsView = lazy(() =>
   import('./components/TopicsView').then((m) => ({ default: m.TopicsView }))
 );
+const QuestionPickerView = lazy(() =>
+  import('./components/QuestionPickerView').then((m) => ({ default: m.QuestionPickerView }))
+);
 
 const ViewLoadingFallback: React.FC = () => (
   <div className="min-h-[40vh] flex items-center justify-center text-slate-500 text-xs">
@@ -107,6 +111,8 @@ export default function App() {
   const [cardCollection, setCardCollection] = useState<Record<string, CardOwnedRecord>>({});
 
   const [studySession, setStudySession] = useState<StudySession | null>(null);
+  const [pickerConfig, setPickerConfig] = useState<QuestionPickerConfig | null>(null);
+  const [studyReturnView, setStudyReturnView] = useState<'home' | 'question-picker'>('home');
   const [examResult, setExamResult] = useState<ExamFinishPayload | null>(null);
   const studyExitGuardRef = useRef<((proceed: () => void) => void) | null>(null);
 
@@ -377,14 +383,39 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [attempts, reviewQueue]);
 
-  const handleStartTodayWrongReview = useCallback(
-    (queue: { section: SectionType; id: string }[]) => {
-      if (queue.length === 0) return;
+  const handleStartTodayWrongReview = useCallback(() => {
+    setPickerConfig({
+      kind: 'today-wrong',
+      title: '今日の間違い復習',
+      subtitle: '「今日の仕訳」「サクッと一題」で当日間違えた問題から、好きな問題を1問ずつ復習できます。正解すると一覧から外れます。',
+    });
+    setView('question-picker');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleOpenTopicPicker = useCallback(
+    (dateKey: string, displayDate: string, topic: string) => {
+      setPickerConfig({
+        kind: 'history-topic',
+        title: `${displayDate} ${topic}`,
+        subtitle: 'この日に取り組んだ問題です。正解・不正解で絞り込み、好きな問題を選んで挑戦できます。',
+        dateKey,
+        topic,
+      });
+      setView('question-picker');
+      window.scrollTo({ top: 0 });
+    },
+    []
+  );
+
+  const handleSelectPickerQuestion = useCallback(
+    (item: { section: SectionType; id: string }, title: string) => {
+      setStudyReturnView('question-picker');
       setStudySession({
-        sessionKey: `today-wrong-${Date.now()}`,
-        title: '今日の間違い復習',
+        sessionKey: `picker-${Date.now()}-${item.id}`,
+        title,
         mode: 'review',
-        queue,
+        queue: [item],
       });
       setView('study');
       window.scrollTo({ top: 0 });
@@ -592,8 +623,12 @@ export default function App() {
       calcTargetRef.current = null;
       setCalcTargetLabel(null);
       if (next === 'today') {
+        setStudyReturnView('home');
         handleStartDaily();
         return;
+      }
+      if (next !== 'study') {
+        setStudyReturnView('home');
       }
       setView(next);
       window.scrollTo({ top: 0 });
@@ -650,10 +685,19 @@ export default function App() {
   }
 
   const navActive = (tab: 'home' | 'topics' | 'mock-select' | 'history') => {
-    if (tab === 'home') return view === 'home' || view === 'cards';
+    if (tab === 'home') {
+      return (
+        view === 'home' ||
+        view === 'cards' ||
+        (view === 'question-picker' && pickerConfig?.kind === 'today-wrong')
+      );
+    }
     if (tab === 'topics') return view === 'topics' || view === 'study';
     if (tab === 'mock-select') return view === 'mock-select' || view === 'mock-result';
-    return view === 'history';
+    return (
+      view === 'history' ||
+      (view === 'question-picker' && pickerConfig?.kind === 'history-topic')
+    );
   };
 
   return (
@@ -711,6 +755,19 @@ export default function App() {
               />
             )}
 
+            {view === 'question-picker' && pickerConfig && (
+              <QuestionPickerView
+                config={pickerConfig}
+                attempts={attempts}
+                onBack={() => {
+                  const dest = pickerConfig.kind === 'today-wrong' ? 'home' : 'history';
+                  setView(dest);
+                  window.scrollTo({ top: 0 });
+                }}
+                onSelectQuestion={handleSelectPickerQuestion}
+              />
+            )}
+
             {view === 'study' && studySession && (
               <StudyRunnerView
                 key={studySession.sessionKey}
@@ -735,9 +792,14 @@ export default function App() {
                 onStartQuick={(excludeIds) => {
                   void handleStartQuick(excludeIds);
                 }}
+                exitLabel={studyReturnView === 'question-picker' ? '一覧へ戻る' : undefined}
                 onExit={() => {
                   studyExitGuardRef.current = null;
-                  setView('home');
+                  const dest = studyReturnView === 'question-picker' && pickerConfig
+                    ? 'question-picker'
+                    : 'home';
+                  setStudyReturnView('home');
+                  setView(dest);
                   window.scrollTo({ top: 0 });
                 }}
                 onFocusAmount={handleFocusAmount}
@@ -777,6 +839,7 @@ export default function App() {
                 onUpdateSettings={handleUpdateSettings}
                 onStartReview={handleStartReview}
                 onRetryMockWrong={handleRetryMockWrong}
+                onOpenTopicPicker={handleOpenTopicPicker}
                 onRestoreBackup={handleRestoreBackup}
                 onResetAll={handleResetAll}
               />

@@ -228,6 +228,7 @@ interface Props {
   quickCorrectCount?: number;
   onResetQuickCounter?: () => void;
   onStartQuick?: (excludeIds?: string[]) => void;
+  exitLabel?: string;
   onExit: () => void;
   onFocusAmount: (label: string, setter: (value: string) => void) => void;
   onOpenCalc: () => void;
@@ -251,6 +252,7 @@ export const StudyRunnerView: React.FC<Props> = ({
   quickCorrectCount = 0,
   onResetQuickCounter,
   onStartQuick,
+  exitLabel,
   onExit,
   onFocusAmount,
   onOpenCalc,
@@ -547,7 +549,7 @@ export const StudyRunnerView: React.FC<Props> = ({
                   : 'bg-[#1E3A8A] text-white hover:bg-blue-900 sm:col-span-2'
               }`}
             >
-              ホームへ戻る
+              {exitLabel ?? 'ホームへ戻る'}
             </button>
           </div>
         </section>
