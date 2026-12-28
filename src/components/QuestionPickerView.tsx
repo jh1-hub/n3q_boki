@@ -31,22 +31,28 @@ interface PickerRowItem {
   correctCount?: number;
 }
 
+export type PickerFilterMode = 'all' | 'wrong' | 'correct';
+
 interface Props {
   config: QuestionPickerConfig;
   attempts: AttemptRecord[];
+  filter?: PickerFilterMode;
+  onChangeFilter?: (next: PickerFilterMode) => void;
   onBack: () => void;
   onSelectQuestion: (item: { section: SectionType; id: string }, title: string) => void;
 }
 
-type FilterMode = 'all' | 'wrong' | 'correct';
-
 export const QuestionPickerView: React.FC<Props> = ({
   config,
   attempts,
+  filter: controlledFilter,
+  onChangeFilter,
   onBack,
   onSelectQuestion,
 }) => {
-  const [filter, setFilter] = useState<FilterMode>('all');
+  const [internalFilter, setInternalFilter] = useState<PickerFilterMode>('all');
+  const filter = controlledFilter ?? internalFilter;
+  const setFilter = onChangeFilter ?? setInternalFilter;
 
   const items: PickerRowItem[] = useMemo(() => {
     if (config.kind === 'today-wrong') {

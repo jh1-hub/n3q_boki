@@ -9,7 +9,7 @@ import {
 import { HomeView } from './components/HomeView';
 import type { ExamFinishPayload } from './components/MockExamView';
 import { OfflineIndicator } from './components/PWAControls';
-import type { QuestionPickerConfig } from './components/QuestionPickerView';
+import type { PickerFilterMode, QuestionPickerConfig } from './components/QuestionPickerView';
 import type { StudySession } from './components/StudyRunnerView';
 import type {
   AppSettings,
@@ -112,6 +112,7 @@ export default function App() {
 
   const [studySession, setStudySession] = useState<StudySession | null>(null);
   const [pickerConfig, setPickerConfig] = useState<QuestionPickerConfig | null>(null);
+  const [pickerFilter, setPickerFilter] = useState<PickerFilterMode>('all');
   const [studyReturnView, setStudyReturnView] = useState<'home' | 'question-picker'>('home');
   const [examResult, setExamResult] = useState<ExamFinishPayload | null>(null);
   const studyExitGuardRef = useRef<((proceed: () => void) => void) | null>(null);
@@ -384,6 +385,7 @@ export default function App() {
   }, [attempts, reviewQueue]);
 
   const handleStartTodayWrongReview = useCallback(() => {
+    setPickerFilter('all');
     setPickerConfig({
       kind: 'today-wrong',
       title: '今日の間違い復習',
@@ -395,6 +397,7 @@ export default function App() {
 
   const handleOpenTopicPicker = useCallback(
     (dateKey: string, displayDate: string, topic: string) => {
+      setPickerFilter('all');
       setPickerConfig({
         kind: 'history-topic',
         title: `${displayDate} ${topic}`,
@@ -759,6 +762,8 @@ export default function App() {
               <QuestionPickerView
                 config={pickerConfig}
                 attempts={attempts}
+                filter={pickerFilter}
+                onChangeFilter={setPickerFilter}
                 onBack={() => {
                   const dest = pickerConfig.kind === 'today-wrong' ? 'home' : 'history';
                   setView(dest);
