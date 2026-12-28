@@ -182,7 +182,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
         rows: [
           { cells: [{ text: '支払合計額' }, { text: `${fmt(total)}`, align: 'right' }] },
           { cells: [{ text: '補給前の残高' }, { blankId: 'b1' }] },
-          { highlight: 'subtotal', cells: [{ text: '翌期への補給額', bold: true }, { blankId: 'b2' }] },
+          { highlight: 'subtotal', cells: [{ text: '週末の補給額', bold: true }, { blankId: 'b2' }] },
         ],
         blanks: [
           { id: 'b1', label: '補給前の残高', prompt: '支払報告後の小口現金残高（円）', inputType: 'number', answer: rem, unit: '円', points: 1, explanation: `${fmt(fund)} − ${fmt(total)} = ${fmt(rem)}円。` },
@@ -258,8 +258,12 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
       const curDep = (annual * months) / 12;
       const totalDep = annual * elapsedYears + curDep;
       const bv = cost - totalDep;
-      const gainLoss = pick(rng, [-30000, -15000, 10000, 25000]);
+      const candidates = [-30000, -15000, 10000, 25000].filter((g) => bv + g >= 1);
+      const gainLoss = pick(rng, candidates);
       const salePrice = bv + gainLoss;
+      const isGain = gainLoss > 0;
+      const diffAccount = isGain ? '固定資産売却益' : '固定資産売却損';
+      const diffAmount = Math.abs(gainLoss);
       return {
         id,
         targetYear: YEAR,
@@ -271,28 +275,39 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
         title: '【数値変動】固定資産台帳（期中売却）',
         prompt: `取得原価 ¥${fmt(cost)}（耐用年数${years}年・残存0・定額法）の備品を、期首累計 ¥${fmt(annual * elapsedYears)} の状態で当期${months}か月使用後に ¥${fmt(salePrice)} で売却した。`,
         notes: [
-          '売却日の月割減価償却費と、固定資産売却損益（益は正、損はマイナス）を入力しなさい。',
+          '売却日の月割減価償却費、売却損益の勘定科目（固定資産売却益／固定資産売却損）、および売却損益の金額（正の数）を入力しなさい。',
         ],
         columns: [
           { label: '項目', align: 'left', width: '175px' },
-          { label: '金額（円）', align: 'right', width: '130px' },
+          { label: '金額・科目', align: 'right', width: '150px' },
         ],
         rows: [
           { cells: [{ text: '当期売却までの減価償却費' }, { blankId: 'b1' }] },
           { cells: [{ text: '売却直前の帳簿価額' }, { text: `${fmt(bv)}`, align: 'right' }] },
-          { highlight: 'subtotal', cells: [{ text: '売却損益（損はマイナス）', bold: true }, { blankId: 'b2' }] },
+          { cells: [{ text: '売却損益の勘定科目' }, { blankId: 'b2' }] },
+          { highlight: 'subtotal', cells: [{ text: '売却損益の金額（正の数）', bold: true }, { blankId: 'b3' }] },
         ],
         blanks: [
           { id: 'b1', label: '当期減価償却費', prompt: '売却までの月割償却費（円）', inputType: 'number', answer: curDep, unit: '円', points: 1, explanation: `${fmt(annual)} × ${months}/12 = ${fmt(curDep)}円。` },
-          { id: 'b2', label: '売却損益', prompt: '売却価額 − 帳簿価額（円）', inputType: 'number', answer: gainLoss, unit: '円', points: 1, explanation: `${fmt(salePrice)} − ${fmt(bv)} = ${fmt(gainLoss)}円。` },
+          {
+            id: 'b2',
+            label: '売却損益の勘定科目',
+            prompt: '売却価額と帳簿価額の差額に用いる勘定科目',
+            inputType: 'select',
+            options: ['固定資産売却益', '固定資産売却損'],
+            answer: diffAccount,
+            points: 1,
+            explanation: `売却価額 ${fmt(salePrice)}円 が帳簿価額 ${fmt(bv)}円 を${isGain ? '上回るため「固定資産売却益」' : '下回るため「固定資産売却損」'}です。`,
+          },
+          { id: 'b3', label: '売却損益の金額', prompt: '売却損益の金額（正の数・円）', inputType: 'number', answer: diffAmount, unit: '円', points: 1, explanation: `|${fmt(salePrice)} − ${fmt(bv)}| = ${fmt(diffAmount)}円（${diffAccount}）。` },
         ],
-        summary: '期中売却は「期首からの月割償却 → 売却時帳簿価額 → 売却価額との差額」の3ステップです。',
+        summary: '期中売却は「期首からの月割償却 → 売却時帳簿価額 → 売却価額との差額（益か損かを判定）」の3ステップです。',
         explanationSteps: [
           `年間償却額 = ${fmt(cost)} ÷ ${years} = ${fmt(annual)}円。`,
           `当期${months}か月分 = ${fmt(curDep)}円。`,
-          `売却時帳簿価額 = ${fmt(cost)} − ${fmt(totalDep)} = ${fmt(bv)}円 → 損益 ${fmt(gainLoss)}円。`,
+          `売却時帳簿価額 = ${fmt(cost)} − ${fmt(totalDep)} = ${fmt(bv)}円 → 売却価額 ${fmt(salePrice)}円との差額は ${diffAccount} ${fmt(diffAmount)}円。`,
         ],
-        totalPoints: 2,
+        totalPoints: 3,
       };
     },
   },
@@ -320,7 +335,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
         title: '【数値変動】剰余金の配当と利益準備金上限',
         prompt: `資本金 ¥${fmt(cap)}、既存の資本準備金＋利益準備金合計 ¥${fmt(existingTotal)} の会社が、配当 ¥${fmt(div)} を決議した。`,
         notes: [
-          '会社法の規定（資本金の1/4まで、または配当の1/10のいずれか小さい額）に基づき計算しなさい。',
+          '会社法の規定（「配当の1/10」と「資本金の1/4 −（資本準備金＋利益準備金）」のいずれか小さい額）に基づき計算しなさい。',
         ],
         columns: [
           { label: '項目', align: 'left', width: '185px' },
