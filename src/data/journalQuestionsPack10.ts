@@ -707,7 +707,7 @@ export const JOURNAL_QUESTIONS_PACK10: JournalQuestion[] = [
     prompt: '決算日（×7年3月31日）において、×6年12月1日に向こう6か月分の家賃¥300,000を受け取り、全額を受取家賃として処理していた。必要な決算整理仕訳を示しなさい。',
     debit: [{ account: '受取家賃', amount: 100000 }],
     credit: [{ account: '前受家賃', amount: 100000 }],
-    accountOptions: opts('受取家賃', '前受家賃', '未収家賃', '前受収益'),
+    accountOptions: opts('受取家賃', '前受家賃', '未収家賃', '前払家賃'),
     summary: '翌期に属する×7年4月〜5月の2か月分を前受家賃として繰り延べます。',
     explanationSteps: [
       '×6年12月〜×7年5月の6か月分を受け取り済み。',

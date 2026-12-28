@@ -275,7 +275,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
         title: '【数値変動】固定資産台帳（期中売却）',
         prompt: `取得原価 ¥${fmt(cost)}（耐用年数${years}年・残存0・定額法）の備品を、期首累計 ¥${fmt(annual * elapsedYears)} の状態で当期${months}か月使用後に ¥${fmt(salePrice)} で売却した。`,
         notes: [
-          '売却日の月割減価償却費、売却損益の勘定科目（固定資産売却益／固定資産売却損）、および売却損益の金額（正の数）を入力しなさい。',
+          '売却日の月割減価償却費、売却直前の帳簿価額、売却損益の勘定科目（固定資産売却益／固定資産売却損）、および売却損益の金額（正の数）を入力しなさい。',
         ],
         columns: [
           { label: '項目', align: 'left', width: '175px' },
@@ -283,14 +283,15 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
         ],
         rows: [
           { cells: [{ text: '当期売却までの減価償却費' }, { blankId: 'b1' }] },
-          { cells: [{ text: '売却直前の帳簿価額' }, { text: `${fmt(bv)}`, align: 'right' }] },
-          { cells: [{ text: '売却損益の勘定科目' }, { blankId: 'b2' }] },
-          { highlight: 'subtotal', cells: [{ text: '売却損益の金額（正の数）', bold: true }, { blankId: 'b3' }] },
+          { cells: [{ text: '売却直前の帳簿価額' }, { blankId: 'b2' }] },
+          { cells: [{ text: '売却損益の勘定科目' }, { blankId: 'b3' }] },
+          { highlight: 'subtotal', cells: [{ text: '売却損益の金額（正の数）', bold: true }, { blankId: 'b4' }] },
         ],
         blanks: [
           { id: 'b1', label: '当期減価償却費', prompt: '売却までの月割償却費（円）', inputType: 'number', answer: curDep, unit: '円', points: 1, explanation: `${fmt(annual)} × ${months}/12 = ${fmt(curDep)}円。` },
+          { id: 'b2', label: '売却直前の帳簿価額', prompt: '取得原価から累計額（期首＋当期）を引いた金額（円）', inputType: 'number', answer: bv, unit: '円', points: 1, explanation: `${fmt(cost)} − (${fmt(annual * elapsedYears)} + ${fmt(curDep)}) = ${fmt(bv)}円。` },
           {
-            id: 'b2',
+            id: 'b3',
             label: '売却損益の勘定科目',
             prompt: '売却価額と帳簿価額の差額に用いる勘定科目',
             inputType: 'select',
@@ -299,7 +300,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
             points: 1,
             explanation: `売却価額 ${fmt(salePrice)}円 が帳簿価額 ${fmt(bv)}円 を${isGain ? '上回るため「固定資産売却益」' : '下回るため「固定資産売却損」'}です。`,
           },
-          { id: 'b3', label: '売却損益の金額', prompt: '売却損益の金額（正の数・円）', inputType: 'number', answer: diffAmount, unit: '円', points: 1, explanation: `|${fmt(salePrice)} − ${fmt(bv)}| = ${fmt(diffAmount)}円（${diffAccount}）。` },
+          { id: 'b4', label: '売却損益の金額', prompt: '売却損益の金額（正の数・円）', inputType: 'number', answer: diffAmount, unit: '円', points: 1, explanation: `|${fmt(salePrice)} − ${fmt(bv)}| = ${fmt(diffAmount)}円（${diffAccount}）。` },
         ],
         summary: '期中売却は「期首からの月割償却 → 売却時帳簿価額 → 売却価額との差額（益か損かを判定）」の3ステップです。',
         explanationSteps: [
@@ -307,7 +308,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
           `当期${months}か月分 = ${fmt(curDep)}円。`,
           `売却時帳簿価額 = ${fmt(cost)} − ${fmt(totalDep)} = ${fmt(bv)}円 → 売却価額 ${fmt(salePrice)}円との差額は ${diffAccount} ${fmt(diffAmount)}円。`,
         ],
-        totalPoints: 3,
+        totalPoints: 4,
       };
     },
   },
