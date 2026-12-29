@@ -34,7 +34,6 @@ import {
   isDeprecatedQuestionId,
 } from '../utils/studyStats';
 import { WeeklyRingChart } from './WeeklyRingChart';
-import { PWAInstallButton } from './PWAControls';
 
 interface Props {
   attempts: AttemptRecord[];
@@ -675,11 +674,10 @@ export const HomeView: React.FC<Props> = ({
         </div>
       </section>
 
-      <footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[11px] text-slate-500">
+      <footer className="pt-2 border-t border-slate-200 text-[11px] text-slate-500">
         <p className="leading-relaxed">
           ※独自の学習用ツールであり、日本商工会議所とは提携していません。採点方式は学習目安です。
         </p>
-        <PWAInstallButton compact />
       </footer>
     </div>
   );

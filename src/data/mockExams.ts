@@ -11,7 +11,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
   {
     id: 'mock-fixed-1',
     title: '第1回 予想模試（基礎〜標準）',
-    description: '仕訳15問（45点）＋商品有高帳（25点）＋8桁精算表（30点）。',
+    description: '仕訳15問＋商品有高帳＋8桁精算表。',
     difficultyLabel: '標準',
     q1Ids: [
       'j-01', 'j-02', 'j-03', 'j-04', 'j-05',
@@ -24,7 +24,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
   {
     id: 'mock-fixed-2',
     title: '第2回 予想模試（実践レベル）',
-    description: '仕訳15問（45点）＋売掛/買掛勘定と補助簿（25点）＋P/L・B/S作成（30点）。',
+    description: '仕訳15問＋売掛/買掛勘定と補助簿＋P/L・B/S作成。',
     difficultyLabel: '標準〜やや難',
     q1Ids: [
       'j-09', 'j-10', 'j-11', 'j-13', 'j-16',
@@ -37,7 +37,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
   {
     id: 'mock-fixed-3',
     title: '第3回 予想模試（本番仕上げ）',
-    description: '仕訳15問（45点）＋固定資産台帳（25点）＋決算整理後残高試算表（30点）。',
+    description: '仕訳15問＋固定資産台帳＋決算整理後残高試算表。',
     difficultyLabel: '応用',
     q1Ids: [
       'j-23', 'j-27', 'j-30', 'j-34', 'j-35',
@@ -104,7 +104,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
     category: 'past_style',
     sourceNote: '公式サンプル・過去の定番形式準拠のオリジナル類題',
     title: '過去問類題 1（経過勘定・現金過不足P/L）',
-    description: '未使用の仕訳15問（45点）＋支払家賃・前払家賃・再振替勘定（25点）＋P/L・B/S作成（現金過不足・受取手形貸倒・法人税等、30点）。',
+    description: '未使用の仕訳15問＋支払家賃・前払家賃・再振替勘定＋P/L・B/S作成（現金過不足・受取手形貸倒・法人税等）。',
     difficultyLabel: '標準〜やや難',
     q1Ids: [
       'j-375', 'j-377', 'j-380', 'j-383', 'j-385',
@@ -119,7 +119,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
     category: 'past_style',
     sourceNote: '公式サンプル・過去の定番形式準拠のオリジナル類題',
     title: '過去問類題 2（貸倒勘定・当座借越T/B）',
-    description: '未使用の仕訳15問（45点）＋貸倒引当金勘定と補助簿選択（25点）＋決算整理後残高試算表（当座借越振替・貯蔵品・電子記録債権、30点）。',
+    description: '未使用の仕訳15問＋貸倒引当金勘定と補助簿選択＋決算整理後残高試算表（当座借越振替・貯蔵品・電子記録債権）。',
     difficultyLabel: '頻出応用',
     q1Ids: [
       'j-376', 'j-378', 'j-379', 'j-382', 'j-384',
@@ -134,7 +134,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
     category: 'past_style',
     sourceNote: '公式サンプル・過去の定番形式準拠のオリジナル類題',
     title: '過去問類題 3（純資産勘定・消費税精算表）',
-    description: '未使用の仕訳15問（45点）＋純資産（増資・配当・損益振替、25点）＋8桁精算表（貸倒戻入・未払消費税相殺、30点）。',
+    description: '未使用の仕訳15問＋純資産（増資・配当・損益振替）＋8桁精算表（貸倒戻入・未払消費税相殺）。',
     difficultyLabel: '実戦応用',
     q1Ids: [
       'j-410', 'j-412', 'j-414', 'j-416', 'j-417',

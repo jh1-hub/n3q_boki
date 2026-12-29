@@ -11,12 +11,14 @@ import {
   DYNAMIC_TABLE_TEMPLATES,
 } from '../data/dynamicTableTemplates';
 import { Q2_FULL_SETS, Q2_MINI_QUESTIONS, Q3_FULL_SETS, Q3_MINI_QUESTIONS } from '../data/tableUnits';
-import type { AttemptRecord, Difficulty, SectionType } from '../types';
+import type { AttemptRecord, Difficulty, ScoringScheme, SectionType } from '../types';
 import type { StudySessionDraft } from '../utils/db';
+import { getScoringSchemeWeights } from '../utils/scoringScheme';
 import { getDifficultyLabel } from '../utils/studyEngine';
 
 interface Props {
   attempts: AttemptRecord[];
+  scoringScheme?: ScoringScheme;
   studyDraft?: StudySessionDraft | null;
   onResumeStudyDraft?: () => void;
   onDiscardStudyDraft?: () => void;
@@ -29,12 +31,14 @@ interface Props {
 
 export const TopicsView: React.FC<Props> = ({
   attempts,
+  scoringScheme,
   studyDraft,
   onResumeStudyDraft,
   onDiscardStudyDraft,
   onStartQueue,
 }) => {
   const [activeTab, setActiveTab] = useState<SectionType>('q1');
+  const weights = getScoringSchemeWeights(scoringScheme);
 
   const rawTopics = Array.from(new Set(JOURNAL_QUESTIONS.map((q) => q.topic)));
   const q1Topics = rawTopics.sort((a, b) => {
@@ -258,7 +262,9 @@ export const TopicsView: React.FC<Props> = ({
           </button>
 
           <div className="space-y-2.5">
-            <h2 className="text-sm font-semibold text-slate-800">大問セット（各25点・表全体/空欄切替）</h2>
+            <h2 className="text-sm font-semibold text-slate-800">
+              大問セット（各{weights.q2}点・表全体/空欄切替）
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {Q2_FULL_SETS.map((unit) => {
                 const rate = statsForIds([unit.id]);
@@ -276,7 +282,7 @@ export const TopicsView: React.FC<Props> = ({
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                     </div>
                     <p className="text-xs text-slate-500">
-                      {getDifficultyLabel(unit.difficulty)} · 空欄 {unit.blanks.length}か所 · 25点配点
+                      {getDifficultyLabel(unit.difficulty)} · 空欄 {unit.blanks.length}か所 · {weights.q2}点配点
                       {rate !== null ? ` · 正答率 ${rate}%` : ''}
                     </p>
                   </button>
@@ -359,7 +365,9 @@ export const TopicsView: React.FC<Props> = ({
           </button>
 
           <div className="space-y-2.5">
-            <h2 className="text-sm font-semibold text-slate-800">大問セット（各30点・精算表/財務諸表）</h2>
+            <h2 className="text-sm font-semibold text-slate-800">
+              大問セット（各{weights.q3}点・精算表/財務諸表）
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {Q3_FULL_SETS.map((unit) => {
                 const rate = statsForIds([unit.id]);
@@ -377,7 +385,7 @@ export const TopicsView: React.FC<Props> = ({
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                     </div>
                     <p className="text-xs text-slate-500">
-                      {getDifficultyLabel(unit.difficulty)} · 空欄 {unit.blanks.length}か所 · 30点配点
+                      {getDifficultyLabel(unit.difficulty)} · 空欄 {unit.blanks.length}か所 · {weights.q3}点配点
                       {rate !== null ? ` · 正答率 ${rate}%` : ''}
                     </p>
                   </button>

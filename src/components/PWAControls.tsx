@@ -2,13 +2,69 @@ import React, { useState } from 'react';
 import { Download, WifiOff, X } from 'lucide-react';
 import { useOfflineReadiness, useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
-export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+export const PWAInstallButton: React.FC<{ compact?: boolean; iconOnly?: boolean }> = ({
+  compact = false,
+  iconOnly = false,
+}) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   if (isInstalled) return null;
 
+  const iosModal = showIOSGuide && (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      onClick={() => setShowIOSGuide(false)}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-base font-semibold text-slate-900">
+            iPhone / iPad でホーム画面に追加
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowIOSGuide(false)}
+            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+            aria-label="閉じる"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <ol className="text-sm text-slate-700 space-y-2 list-decimal list-inside leading-relaxed">
+          <li>Safariのツールバーにある「共有」ボタンをタップします。</li>
+          <li>メニューを下へスクロールし「ホーム画面に追加」を選択します。</li>
+          <li>右上の「追加」を押すとオフライン対応アプリとして起動できます。</li>
+        </ol>
+        <button
+          type="button"
+          onClick={() => setShowIOSGuide(false)}
+          className="mt-5 w-full min-h-[44px] rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+        >
+          閉じる
+        </button>
+      </div>
+    </div>
+  );
+
   if (isInstallable) {
+    if (iconOnly) {
+      return (
+        <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2 flex justify-end">
+          <button
+            type="button"
+            onClick={install}
+            aria-label="アプリをインストール"
+            title="アプリをインストール"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 bg-white text-[#1E3A8A] shadow-xs hover:bg-blue-50 hover:border-blue-300 transition-colors shrink-0"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        </div>
+      );
+    }
     return (
       <button
         type="button"
@@ -24,6 +80,24 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
   }
 
   if (isIOS) {
+    if (iconOnly) {
+      return (
+        <>
+          <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(true)}
+              aria-label="ホーム画面に追加"
+              title="ホーム画面に追加"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 bg-white text-[#1E3A8A] shadow-xs hover:bg-blue-50 hover:border-blue-300 transition-colors shrink-0"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
+          {iosModal}
+        </>
+      );
+    }
     return (
       <>
         <button
@@ -36,44 +110,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
           <Download className="w-4 h-4" />
           <span>ホーム画面に追加</span>
         </button>
-
-        {showIOSGuide && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-            onClick={() => setShowIOSGuide(false)}
-          >
-            <div
-              className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-semibold text-slate-900">
-                  iPhone / iPad でホーム画面に追加
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowIOSGuide(false)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                  aria-label="閉じる"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <ol className="text-sm text-slate-700 space-y-2 list-decimal list-inside leading-relaxed">
-                <li>Safariのツールバーにある「共有」ボタンをタップします。</li>
-                <li>メニューを下へスクロールし「ホーム画面に追加」を選択します。</li>
-                <li>右上の「追加」を押すとオフライン対応アプリとして起動できます。</li>
-              </ol>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full min-h-[44px] rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
-              >
-                閉じる
-              </button>
-            </div>
-          </div>
-        )}
+        {iosModal}
       </>
     );
   }
@@ -86,9 +123,13 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 lg:bottom-5 left-4 z-40 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg">
+    <div
+      role="status"
+      aria-label="オフライン動作中（端末保存データを使用）"
+      className="fixed top-2.5 left-3 z-50 pointer-events-none inline-flex items-center gap-1.5 rounded-full bg-amber-600/95 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md backdrop-blur-sm"
+    >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>オフライン動作中（端末保存データを使用）</span>
+      <span>オフライン</span>
     </div>
   );
 };
