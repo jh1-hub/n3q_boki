@@ -122,9 +122,9 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-label="オフライン動作中（端末保存データを使用）"
-      className="fixed top-2.5 left-3 z-50 pointer-events-none inline-flex items-center gap-1.5 rounded-full bg-amber-600/95 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md backdrop-blur-sm"
+      className="fixed top-[env(safe-area-inset-top)] left-1/2 -translate-x-1/2 z-50 pointer-events-none inline-flex items-center gap-1 h-[14px] rounded-b-md bg-amber-600/95 px-2 text-[9px] font-semibold leading-none text-white shadow-sm whitespace-nowrap"
     >
-      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+      <WifiOff className="w-2.5 h-2.5 shrink-0" />
       <span>オフライン</span>
     </div>
   );

@@ -92,7 +92,9 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          // vite-plugin-pwa's dev SW entry calls import.meta.hot.send(), which throws
+          // when Vite HMR is disabled (DISABLE_HMR=true). Production builds are unaffected.
+          enabled: process.env.DISABLE_HMR !== 'true',
           type: 'module',
         },
       }),

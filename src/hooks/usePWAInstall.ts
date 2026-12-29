@@ -46,7 +46,9 @@ export function usePWAInstall() {
     sync();
 
     const ua = window.navigator.userAgent.toLowerCase();
-    setIsIOS(/iphone|ipad|ipod/.test(ua));
+    const isIPadOS =
+      window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+    setIsIOS(/iphone|ipad|ipod/.test(ua) || isIPadOS);
 
     promptListeners.add(sync);
     return () => {
@@ -61,11 +63,10 @@ export function usePWAInstall() {
     const { outcome } = await promptEvent.userChoice;
     if (outcome === 'accepted') {
       cachedInstalled = true;
-      cachedDeferredPrompt = null;
-      promptListeners.forEach((fn) => fn());
-      return true;
     }
-    return false;
+    cachedDeferredPrompt = null;
+    promptListeners.forEach((fn) => fn());
+    return outcome === 'accepted';
   };
 
   return {
