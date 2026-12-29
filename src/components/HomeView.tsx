@@ -33,6 +33,7 @@ import {
   getTodayDailyQuickWrongQueue,
   isDeprecatedQuestionId,
 } from '../utils/studyStats';
+import { PWAInstallButton } from './PWAControls';
 import { WeeklyRingChart } from './WeeklyRingChart';
 
 interface Props {
@@ -131,13 +132,16 @@ export const HomeView: React.FC<Props> = ({
         aria-label="今週の学習経過"
       >
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('history')}
-            className="text-left text-xs sm:text-[13px] font-bold text-slate-900 hover:text-[#0F766E] transition-colors whitespace-nowrap min-h-[32px] inline-flex items-center"
-          >
-            今週の学習
-          </button>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="text-left text-xs sm:text-[13px] font-bold text-slate-900 hover:text-[#0F766E] transition-colors whitespace-nowrap min-h-[32px] inline-flex items-center"
+            >
+              今週の学習
+            </button>
+            <PWAInstallButton iconOnly />
+          </div>
 
           <button
             type="button"

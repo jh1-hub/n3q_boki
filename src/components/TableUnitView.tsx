@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   CheckCircle2,
@@ -119,7 +119,7 @@ const COMPACT_INPUT_CLASS: Record<QuestionFontSize, string> = {
 interface FitScaleBoxProps {
   fit: boolean;
   measureKey: string;
-  onScaleChange?: (scale: number, overflows: boolean, fitRatio: number) => void;
+  onScaleChange?: (scale: number, overflows: boolean) => void;
   className?: string;
   children: React.ReactNode;
 }
@@ -142,7 +142,7 @@ const FitScaleBox: React.FC<FitScaleBoxProps> = ({
     overflows: false,
   });
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const outer = outerRef.current;
     if (!outer) return;
     if (fit) {
@@ -151,7 +151,7 @@ const FitScaleBox: React.FC<FitScaleBoxProps> = ({
     }
   }, [fit, measureKey]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const outer = outerRef.current;
     const inner = innerRef.current;
     if (!outer || !inner) return;
@@ -166,8 +166,7 @@ const FitScaleBox: React.FC<FitScaleBoxProps> = ({
       const naturalH = inner.offsetHeight;
       if (outerW <= 0 || naturalW <= 0) return;
       const overflows = naturalW > outerW + 2;
-      const fitRatio = overflows ? Math.max(0.25, outerW / naturalW) : 1;
-      const scale = fit && overflows ? fitRatio : 1;
+      const scale = fit && overflows ? Math.max(0.25, outerW / naturalW) : 1;
       const scaledH = Math.ceil(naturalH * scale);
       setMetrics((prev) =>
         Math.abs(prev.scale - scale) < 0.005 &&
@@ -176,7 +175,7 @@ const FitScaleBox: React.FC<FitScaleBoxProps> = ({
           ? prev
           : { scale, scaledH, overflows }
       );
-      cbRef.current?.(scale, overflows, fitRatio);
+      cbRef.current?.(scale, overflows);
     };
 
     measure();
@@ -221,23 +220,13 @@ export const TableUnitView: React.FC<Props> = ({
   const [viewMode, setViewMode] = useState<'single' | 'table'>('table');
   const [activeIndex, setActiveIndex] = useState(0);
   const [tbOpen, setTbOpen] = useState(true);
-  const [mainFitState, setMainFitState] = useState<{ unitId: string; fit: boolean }>({
-    unitId: unit.id,
-    fit: true,
-  });
-  const fitToScreen = mainFitState.unitId === unit.id ? mainFitState.fit : true;
-  const mainAutoAppliedRef = useRef<string | null>(null);
+  const [fitToScreen, setFitToScreen] = useState(true);
   const [tableScaleInfo, setTableScaleInfo] = useState<{ scale: number; overflows: boolean }>({
     scale: 1,
     overflows: false,
   });
 
-  const [tbFitState, setTbFitState] = useState<{ unitId: string; fit: boolean }>({
-    unitId: unit.id,
-    fit: true,
-  });
-  const tbFit = tbFitState.unitId === unit.id ? tbFitState.fit : true;
-  const tbAutoAppliedRef = useRef<string | null>(null);
+  const [tbFit, setTbFit] = useState(true);
   const [tbScaleInfo, setTbScaleInfo] = useState<{ scale: number; overflows: boolean }>({
     scale: 1,
     overflows: false,
@@ -364,12 +353,7 @@ export const TableUnitView: React.FC<Props> = ({
             {tbOpen && tbScaleInfo.overflows && (
               <button
                 type="button"
-                onClick={() =>
-                  setTbFitState((prev) => ({
-                    unitId: unit.id,
-                    fit: prev.unitId === unit.id ? !prev.fit : false,
-                  }))
-                }
+                onClick={() => setTbFit((v) => !v)}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
               >
                 {tbFit ? (
@@ -390,15 +374,7 @@ export const TableUnitView: React.FC<Props> = ({
             <FitScaleBox
               fit={tbFit}
               measureKey={`tb-${unit.id}-${fontSize}-${tbOpen ? 1 : 0}`}
-              onScaleChange={(scale, overflows, fitRatio) => {
-                setTbScaleInfo({ scale, overflows });
-                if (tbAutoAppliedRef.current !== unit.id) {
-                  tbAutoAppliedRef.current = unit.id;
-                  if (overflows && fitRatio < 0.5) {
-                    setTbFitState({ unitId: unit.id, fit: false });
-                  }
-                }
-              }}
+              onScaleChange={(scale, overflows) => setTbScaleInfo({ scale, overflows })}
               className="border-t border-slate-200"
             >
               <table className={`w-full border-collapse ${TABLE_FONT_CLASS[fontSize]}`}>
@@ -626,12 +602,7 @@ export const TableUnitView: React.FC<Props> = ({
               {tableScaleInfo.overflows && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setMainFitState((prev) => ({
-                      unitId: unit.id,
-                      fit: prev.unitId === unit.id ? !prev.fit : false,
-                    }))
-                  }
+                  onClick={() => setFitToScreen((v) => !v)}
                   className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                     fitToScreen
                       ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -657,15 +628,7 @@ export const TableUnitView: React.FC<Props> = ({
           <FitScaleBox
             fit={fitToScreen}
             measureKey={`main-${unit.id}-${fontSize}-${graded ? 1 : 0}-${viewMode}`}
-            onScaleChange={(scale, overflows, fitRatio) => {
-              setTableScaleInfo({ scale, overflows });
-              if (mainAutoAppliedRef.current !== unit.id) {
-                mainAutoAppliedRef.current = unit.id;
-                if (overflows && fitRatio < 0.5) {
-                  setMainFitState({ unitId: unit.id, fit: false });
-                }
-              }
-            }}
+            onScaleChange={(scale, overflows) => setTableScaleInfo({ scale, overflows })}
             className="rounded-xl border border-slate-300 bg-white"
           >
             <table className={`w-full border-collapse ${TABLE_FONT_CLASS[fontSize]}`}>

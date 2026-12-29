@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { HomeView } from './components/HomeView';
 import type { ExamFinishPayload } from './components/MockExamView';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
+import { OfflineIndicator } from './components/PWAControls';
 import type { PickerFilterMode, QuestionPickerConfig } from './components/QuestionPickerView';
 import type { StudySession } from './components/StudyRunnerView';
 import type {
@@ -706,8 +706,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8FB] text-slate-900">
-      {/* Icon-only PWA install button at top-right (renders null when already installed or unsupported) */}
-      <PWAInstallButton iconOnly />
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20">
         {view === 'home' && (
           <HomeView

@@ -52,17 +52,15 @@ export const PWAInstallButton: React.FC<{ compact?: boolean; iconOnly?: boolean 
   if (isInstallable) {
     if (iconOnly) {
       return (
-        <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={install}
-            aria-label="アプリをインストール"
-            title="アプリをインストール"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 bg-white text-[#1E3A8A] shadow-xs hover:bg-blue-50 hover:border-blue-300 transition-colors shrink-0"
-          >
-            <Download className="w-4 h-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={install}
+          aria-label="アプリをインストール"
+          title="アプリをインストール"
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-slate-200 bg-white text-[#1E3A8A] hover:bg-blue-50 hover:border-blue-300 transition-colors shrink-0"
+        >
+          <Download className="w-3.5 h-3.5" />
+        </button>
       );
     }
     return (
@@ -83,17 +81,15 @@ export const PWAInstallButton: React.FC<{ compact?: boolean; iconOnly?: boolean 
     if (iconOnly) {
       return (
         <>
-          <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowIOSGuide(true)}
-              aria-label="ホーム画面に追加"
-              title="ホーム画面に追加"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 bg-white text-[#1E3A8A] shadow-xs hover:bg-blue-50 hover:border-blue-300 transition-colors shrink-0"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowIOSGuide(true)}
+            aria-label="ホーム画面に追加"
+            title="ホーム画面に追加"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-slate-200 bg-white text-[#1E3A8A] hover:bg-blue-50 hover:border-blue-300 transition-colors shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
           {iosModal}
         </>
       );
